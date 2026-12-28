@@ -355,4 +355,4 @@ Tải file lên một lần, dùng lại bằng `file_id`.
 7. Ép tool thì response chỉ có `tool_use`, không có chữ. Để `auto` và dặn viết lời nhắn trước khi gọi tool.
 </details>
 
-8 câu luyện tập của mảng này có đáp án ở [luyen_tap.md](luyen_tap.md). Tiếp theo: [Mảng 3: Claude Code](03_claude_code.md)
+Luyện: [Đề ôn mảng 2](de_mang_2.md) (36 câu có ví dụ code), và 8 câu trong [luyen_tap.md](luyen_tap.md). Tiếp theo: [Mảng 3: Claude Code](03_claude_code.md)

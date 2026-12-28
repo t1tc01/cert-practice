@@ -20,7 +20,9 @@ Bắt đầu ở [Bài 0: Nền tảng](theory/00_nen_tang.md). Gặp từ lạ 
 | 8 | Tools and MCP | [08](theory/08_tools_mcp.md) | [offline 9](lab_offline/README.md) |
 | – | Dạng đề và mẹo chọn đáp án | [dang_de](theory/dang_de.md) | – |
 | – | Ôn tập: 26 câu có đáp án | [luyen_tap](theory/luyen_tap.md) | – |
-| – | Đề thi thử: 60 câu, có bảng chấm theo chủ đề | [de_thi_thu](theory/de_thi_thu.md) | – |
+| – | Đề ôn mảng 1: 33 câu, có ví dụ code | [de_mang_1](theory/de_mang_1.md) | – |
+| – | Đề ôn mảng 2: 36 câu, có ví dụ code | [de_mang_2](theory/de_mang_2.md) | – |
+| – | Đề trộn các mảng: 60 câu, có ví dụ code | [de_thi_thu](theory/de_thi_thu.md) | – |
 
 `lab_offline` không cần API key. Ba lab còn lại gọi API thật và tốn tiền (trừ các bài trên giấy và bài hook).
 

@@ -217,4 +217,4 @@ Dấu hiệu lần sau:    "delegation prompt holds only..." → thiếu thông 
 
 Sau vài chục câu, dòng thứ hai sẽ lặp lại. Đó là thứ cần sửa, hơn là từng câu riêng lẻ.
 
-Luyện tiếp: [Đề thi thử 60 câu](de_thi_thu.md) · [Luyện tập có đáp án](luyen_tap.md) · Tra cứu: [bài 1b](01b_agent_sdk.md) · [Từ điển](tu_dien.md)
+Luyện tiếp: [Đề mảng 1](de_mang_1.md) · [Đề mảng 2](de_mang_2.md) · [Đề trộn 60 câu](de_thi_thu.md) · [Luyện tập có đáp án](luyen_tap.md) · Tra cứu: [bài 1b](01b_agent_sdk.md) · [Từ điển](tu_dien.md)
