@@ -52,6 +52,8 @@ Khi tự host có ba mức, từ ít tới nhiều thứ có sẵn:
 
 **Tool Runner và Agent SDK là hai sản phẩm khác nhau.** Cả hai đều chạy trên máy của bạn.
 
+Cách cấu hình quyền, hook, session và subagent trong Agent SDK: [bài 1b](01b_agent_sdk.md).
+
 ## 4. Vòng lặp đúng
 
 - Tiếp tục khi `stop_reason == "tool_use"`: chạy **mọi** khối `tool_use`, trả **mọi** `tool_result` trong **một** user message.
@@ -106,4 +108,4 @@ Khi tự host có ba mức, từ ít tới nhiều thứ có sẵn:
 3. PreToolUse (hoặc kiểm tra ngay trong tool). Prompt chỉ đề nghị, log chỉ cho biết sau khi tiền đã đi.
 </details>
 
-Tiếp theo: [Mảng 2: Applications and Integration](02_applications_integration.md)
+Tiếp theo: [Mảng 1b: Claude Agent SDK](01b_agent_sdk.md)

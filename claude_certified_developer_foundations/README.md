@@ -10,6 +10,7 @@ Bắt đầu ở [Bài 0: Nền tảng](theory/00_nen_tang.md). Gặp từ lạ 
 |---|---|---|---|
 | 0 | Nền tảng: token, context, API, agent | [00](theory/00_nen_tang.md) | – |
 | 1 | Agents and Workflows | [01](theory/01_agents_workflows.md) | [lab_agents_workflows](lab_agents_workflows/README.md) |
+| 1b | Claude Agent SDK: quyền, hook, session, subagent | [01b](theory/01b_agent_sdk.md) | – |
 | 2 | Applications and Integration | [02](theory/02_applications_integration.md) | [lab_messages_api](lab_messages_api/README.md), [lab_app_boundary](lab_app_boundary/README.md), [offline 1–2](lab_offline/README.md) |
 | 3 | Claude Code | [03](theory/03_claude_code.md) | [hook thật](lab_agents_workflows/04_claude_code_hooks/README.md) |
 | 4 | Eval, Testing, and Debugging | [04](theory/04_eval_testing_debugging.md) | [offline 3–4](lab_offline/README.md) |
