@@ -36,6 +36,170 @@ Năm giá trị đầu là phần cốt lõi của kỳ thi. Hãy luôn có nhá
 - **Batch**: gửi nhiều request bất đồng bộ, rẻ hơn 50%, hầu hết xong trong 1 giờ, tối đa 24 giờ. Kết quả **không theo thứ tự**, ghép bằng `custom_id`.
 - **Client tool / server tool**: code của bạn chạy / hạ tầng Anthropic chạy (ví dụ web search).
 
+### API không tự làm hộ bạn
+Nhiều đáp án sai trong đề gán cho API một khả năng nó không có.
+
+| Dễ tưởng rằng | Thực tế |
+|---|---|
+| API nhớ hội thoại theo API key, `metadata` hay mã phiên | Messages API **không giữ trạng thái**: gửi lại đủ các lượt user và assistant mỗi lần |
+| `metadata.user_id` để nối các request | Chỉ giúp Anthropic phát hiện lạm dụng. Dùng mã băm hoặc UUID, không dùng tên hay email |
+| Model sẽ gọi được API nếu mô tả tool có URL | Client tool do **code của bạn** chạy. Model chỉ xin gọi |
+| `idempotentHint` chặn gọi trùng | Đó chỉ là gợi ý mô tả tool trong MCP. Chống trùng là việc của backend |
+| Kết quả batch trả về đúng thứ tự gửi | Không. Ghép bằng `custom_id` |
+
+Ngoại lệ đang ở bản beta là *message threads*: API giữ hội thoại trong **thời gian ngắn**, nên backend vẫn phải lưu bản của mình.
+
+### Đọc luồng streaming
+
+```
+message_start
+  content_block_start → content_block_delta (nhiều lần) → content_block_stop    lặp cho từng khối
+message_delta
+message_stop
+```
+
+| Event | Chứa gì | Cần nhớ |
+|---|---|---|
+| `message_start` | Vỏ message, `content` rỗng | `stop_reason` còn là `null`, `output_tokens` gần 0. Đừng đọc hai giá trị này ở đây |
+| `content_block_start` | Loại khối, `id` và `name` của tool | `input` của tool lúc này **rỗng** |
+| `content_block_delta` | `text_delta`, `input_json_delta`, `thinking_delta`... | Gom theo `index` |
+| `content_block_stop` | Khối đã đóng | Lúc này mới parse JSON của tool |
+| `message_delta` | `stop_reason` và `usage` | `usage` là số **cộng dồn**, đừng cộng thêm lần nữa |
+| `message_stop` | Hết luồng | Dấu hiệu **duy nhất** cho biết câu trả lời đã về đủ |
+| `ping` | Không có nội dung | Bỏ qua, có thể đến bất cứ lúc nào |
+| `error` | Lỗi, dù HTTP đã là 200 | Coi là thất bại, phần đã nhận là dở dang |
+| Tên lạ | Event mới thêm sau này | Bỏ qua, không ném lỗi |
+
+Dùng SDK thì để SDK gom hộ:
+
+```python
+with client.messages.stream(model=MODEL, max_tokens=64000, messages=messages) as stream:
+    for text in stream.text_stream:
+        print(text, end="", flush=True)
+    msg = stream.get_final_message()      # đủ content, stop_reason, usage
+```
+
+Tự đọc event thì phải theo đúng các luật trong bảng:
+
+```python
+def read_stream(events):
+    text, tools, stop_reason, done = "", {}, None, False
+    for ev in events:
+        kind = ev["type"]
+        if kind == "content_block_start" and ev["content_block"]["type"] == "tool_use":
+            tools[ev["index"]] = {**ev["content_block"], "json": ""}
+        elif kind == "content_block_delta":
+            d = ev["delta"]
+            if d["type"] == "text_delta":
+                text += d["text"]
+            elif d["type"] == "input_json_delta":
+                tools[ev["index"]]["json"] += d["partial_json"]     # chỉ gom, chưa parse
+        elif kind == "content_block_stop" and ev["index"] in tools:
+            tools[ev["index"]]["closed"] = True
+        elif kind == "message_delta":
+            stop_reason = ev["delta"]["stop_reason"]
+        elif kind == "message_stop":
+            done = True
+        elif kind == "error":
+            raise RuntimeError(ev["error"]["type"])
+        # ping và event lạ: bỏ qua
+
+    if not done:
+        raise RuntimeError("luồng đứt giữa chừng, câu trả lời chưa đủ")
+    calls = []
+    if stop_reason == "tool_use":                                   # lý do khác thì không chạy tool
+        calls = [{"id": t["id"], "name": t["name"], "input": json.loads(t["json"] or "{}")}
+                 for t in tools.values() if t.get("closed")]
+    return text, calls, stop_reason
+```
+
+**Hai kiểu "câu trả lời bị cụt", hai cách sửa:**
+
+| Dấu hiệu trong trace | Nghĩa | Sửa |
+|---|---|---|
+| Có `message_stop`, `stop_reason` là `max_tokens` | Chạm trần output | Tăng `max_tokens` hoặc xin viết tiếp |
+| **Không có** `message_delta` và `message_stop` | Kết nối đứt | Đánh dấu chưa đủ, rồi gửi lại hoặc xin viết tiếp |
+
+**Xin viết tiếp thế nào?** Từ Claude 4.6: giữ phần chữ đã nhận, gửi **user message** mới yêu cầu viết tiếp từ đó. Khối `tool_use` và thinking dở dang không nối tiếp được. Nếu request dùng structured outputs hoặc `strict` thì bỏ phần dở và gửi lại từ đầu.
+
+**`strict: true` không chữa lỗi parse khi streaming.** JSON vẫn đến từng mảnh, `strict` chỉ lo cho input **hoàn chỉnh** khớp schema.
+
+### Vòng lặp tool: bốn luật hay sai
+1. `stop_reason` là `tool_use` thì **code của bạn** chạy tool. Chỉ hiện chữ "Để tôi kiểm tra..." rồi chờ người dùng là quên bước này.
+2. Kết quả gửi về bằng khối `tool_result` trong **user message**, không phải assistant message, và phải ở message **ngay sau** lượt có `tool_use`.
+3. Một lượt có nhiều `tool_use` thì chạy hết, trả **tất cả** `tool_result` trong **một** user message. Chữ thêm vào phải đứng **sau** các `tool_result`.
+4. Lưu lượt assistant **nguyên vẹn** (cả `tool_use` và thinking) trước khi gửi kết quả. Thiếu nó, `tool_use_id` không trỏ vào đâu và API trả 400.
+
+Tool lỗi thì vẫn trả `tool_result`, kèm `is_error: true` và lý do ([mảng 8](08_tools_mcp.md)).
+
+### `tool_choice`
+
+| Giá trị | Model được làm gì |
+|---|---|
+| `auto` | Tự quyết định gọi tool hay trả lời. Mặc định khi có tool |
+| `any` | Phải gọi một tool nào đó |
+| `tool` + `name` | Phải gọi đúng tool này |
+| `none` | Không được gọi tool |
+
+- **Ép tool thì mất phần chữ.** Cần lời nhắn cho người dùng **và** bản ghi có cấu trúc trong cùng một lượt thì để `auto`, dặn viết lời nhắn trước rồi gọi tool.
+- **Model mới không cho ép.** Opus 5.5 và 5.6, Sonnet 5.5 và 5.6, Fable 5.1 và 5.2 trả **400** với `any` và `tool`. Thay bằng `auto` kèm lời dặn nêu tên tool, rồi kiểm tra response có `tool_use` không. Nếu chỉ cần JSON thì dùng structured outputs.
+- **Mỗi lượt tối đa một tool:** đặt `disable_parallel_tool_use: true` **bên trong** `tool_choice`. Dùng khi tool sau cần kết quả của tool trước.
+
+```python
+tool_choice={"type": "auto", "disable_parallel_tool_use": True}
+```
+
+Đừng dùng `none` để chặn gọi song song: nó tắt luôn việc gọi tool.
+
+### Tool có tác dụng phụ: idempotency key
+Tiền đã trừ nhưng phản hồi bị mất, code gọi lại, khách bị trừ hai lần. Cách chống:
+
+1. **Backend** tạo một key cho mỗi *ý định* mua, ví dụ lúc khách bấm xác nhận.
+2. Lưu key kèm kết quả vào nơi bền vững.
+3. Mọi lần thử lại dùng **cùng key** đó. Đã có kết quả thì trả lại kết quả cũ.
+
+**Đừng để model điền key.** Mỗi lần gọi lại nó có thể sinh key khác, và hệ thống coi đó là đơn mới.
+
+### Ép schema: hai chỗ khác nhau
+
+| Muốn ép cái gì | Dùng |
+|---|---|
+| **Câu trả lời cuối** là JSON | `output_config.format` với JSON schema |
+| **Tham số tool** đúng kiểu, đủ trường | `strict: true` trên từng tool |
+| Cả hai | Bật cả hai trong một request |
+
+Dặn trong prompt, đưa `input_examples` hay mô tả trường chỉ làm model đúng **thường xuyên hơn**. Đề hỏi "most reliably" thì chọn một trong hai cách trên. Với `claude -p`, `--output-format json` chỉ bọc kết quả vào JSON; muốn ép nội dung thì thêm `--json-schema` và đọc `structured_output`.
+
+**Schema không nhận gì?**
+
+| Viết trong schema | API làm gì | Thay bằng |
+|---|---|---|
+| `minimum`, `maximum`, `multipleOf` | Trả **400** | Kiểm tra trong code |
+| `minLength`, `maxLength` | Nhận nhưng **không ép** | Kiểm tra trong code |
+| `additionalProperties` khác `false` | Trả **400** | Đặt `false` ở mọi object |
+| `oneOf`, schema đệ quy | Trả **400** | `anyOf`; danh sách phẳng có id cha |
+| Regex có lookahead, backreference | Không hỗ trợ | Regex đơn giản, phần còn lại kiểm tra trong code |
+| `dict` không khai báo khoá | Luôn trả về `{}`, **không báo lỗi** | Model lồng nhau có từng trường |
+
+Dùng được: `enum`, `const`, `anyOf`, `format` như `email` và `date`, `minItems` bằng 0 hoặc 1.
+
+> **Khác biệt với đề luyện:** có câu coi `minLength`, `maxLength` cũng gây lỗi 400. Tài liệu hiện tại ghi là nhận nhưng không ép. Cách xử lý như nhau: bỏ khỏi schema, kiểm tra trong code.
+
+SDK Python và TypeScript, khi nhận Pydantic hoặc Zod, tự gỡ các ràng buộc này trước khi gửi rồi kiểm tra lại ở phía bạn. Schema viết tay thì được gửi nguyên.
+
+**Ba bẫy khi thiết kế schema:**
+- **Trường bắt buộc mà dữ liệu có thể thiếu** → model bịa. Cho phép `null`, giữ `required`, và dặn trả `null` khi không thấy.
+- **Không có chỗ để nói "không tìm thấy"** → thêm trường trạng thái, ví dụ `"answered"` và `"not_found"`.
+- **Cần trích dẫn nguồn:** citations và `output_config.format` không đi cùng nhau, API trả 400. Cần JSON thì đặt đoạn trích vào một trường trong schema.
+
+Schema đúng không có nghĩa là nội dung đúng. Mã đơn hàng vẫn phải đối chiếu với hệ thống thật.
+
+### Web fetch: URL phải có sẵn trong hội thoại
+Tool `web_fetch` chỉ mở URL đã xuất hiện trong **user message**, kết quả client tool, hoặc kết quả tìm kiếm trước đó. URL chỉ nằm trong **system prompt** hoặc do model tự viết ra thì bị từ chối, thử lại cũng vô ích.
+
+- Trang quá dài: đặt `max_content_tokens`.
+- Mã lỗi hiện tại là `url_not_in_prior_context`; đề luyện ghi `url_not_allowed`. Cách sửa giống nhau.
+
 ### Gửi nhiều ảnh
 Phần này lab chưa có. Mỗi ảnh là **một khối `image` riêng** trong cùng một user message, đặt **trước** câu hỏi và có nhãn chữ xen giữa để nhắc tới được:
 
@@ -147,12 +311,16 @@ log.info("llm_call", extra={
 SDK mặc định đã retry **2 lần**, tức tối đa **3 lần thử** mỗi lệnh. Bọc thêm vòng lặp 5 lần bên ngoài thành 5 × 3 = **15 lần**. Chọn một nơi: dùng `max_retries` của SDK, hoặc đặt `max_retries=0` rồi tự làm.
 
 ### Streaming: 200 chưa phải là thành công
-- HTTP 200 chỉ nói luồng đã **mở**. Giữa chừng vẫn có thể có `event: error`. Phải xử lý event này và coi phần đã nhận là chưa hoàn chỉnh.
-- Input của tool về thành nhiều mảnh `input_json_delta`. **Gom chuỗi** và chỉ parse sau `content_block_stop`.
-- Vẫn phải xem `stop_reason` ở `message_delta`: nếu là `max_tokens` thì JSON có thể dở dang dù khối đã đóng.
+- HTTP 200 chỉ nói luồng đã **mở**. Giữa chừng vẫn có thể có `event: error`, ví dụ `overloaded_error`. SDK **không tự retry** lỗi này, code của bạn phải làm.
+- Chỉ lưu câu trả lời là hoàn chỉnh khi đã thấy `message_stop`.
+- Vẫn phải xem `stop_reason`: nếu là `max_tokens` thì JSON có thể dở dang dù khối đã đóng.
+
+Chi tiết từng event ở phần A, mục "Đọc luồng streaming".
 
 ### Lần sinh dài
 Một lệnh gọi blocking kéo dài nhiều phút dễ bị timeout ở proxy hoặc client. Có người chờ thì **streaming**, không ai chờ thì **batch**.
+
+Báo cáo mất nhiều phút mà người dùng không cần giữ trang mở: endpoint trả **202 kèm mã công việc** ngay, một worker nền gọi Claude bằng streaming, client hỏi trạng thái qua endpoint khác. Retry khi client timeout chỉ làm chạy lại từ đầu, tốn tiền thêm.
 
 ### Files API
 Tải file lên một lần, dùng lại bằng `file_id`.
@@ -171,12 +339,20 @@ Tải file lên một lần, dùng lại bằng `file_id`.
 1. Ứng dụng gặp 400 và retry 5 lần có backoff. Sai ở đâu?
 2. Vì sao backoff không có jitter vẫn có thể làm sập hệ thống?
 3. CI báo Claude không được phép chạy `npm test`, dù `.claude/settings.json` đã có allow rule. Vì sao?
+4. Khi streaming, thẻ xác nhận đặt lịch luôn trống ngày giờ. Code đọc `input` ở `content_block_start`. Bật `strict` có sửa được không?
+5. Trace không có `message_stop`, và danh sách hàng dừng giữa chừng. Tăng `max_tokens` có đúng không?
+6. Schema có `"age": {"type": "integer", "minimum": 18}` và mọi request đều 400. Sửa thế nào mà vẫn đảm bảo đủ 18 tuổi?
+7. Phòng khám ép `tool_choice` để luôn có bản ghi, nhưng chủ thú cưng nhận tin nhắn trống. Vì sao?
 
 <details><summary>Đáp án</summary>
 
 1. 400 là lỗi vĩnh viễn, request y nguyên sẽ hỏng cả 5 lần. Sửa request.
 2. Mọi client hỏng cùng lúc sẽ cùng chờ 1s, 2s, 4s rồi cùng đổ vào đúng thời điểm đó. Jitter trải chúng ra.
 3. Workspace mới chưa được trust nên allow rule của project bị bỏ qua. Truyền `--allowedTools "Bash(npm test)"`.
+4. Không. Ở event đó `input` luôn rỗng. Gom `partial_json` rồi parse sau `content_block_stop`.
+5. Không. Kết nối đứt chứ không phải chạm trần. Đánh dấu chưa đủ và gửi lại.
+6. Bỏ `minimum` khỏi schema, kiểm tra tuổi trong code sau khi parse.
+7. Ép tool thì response chỉ có `tool_use`, không có chữ. Để `auto` và dặn viết lời nhắn trước khi gọi tool.
 </details>
 
 8 câu luyện tập của mảng này có đáp án ở [luyen_tap.md](luyen_tap.md). Tiếp theo: [Mảng 3: Claude Code](03_claude_code.md)

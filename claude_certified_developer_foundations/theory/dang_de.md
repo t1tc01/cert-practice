@@ -2,9 +2,16 @@
 
 > Nhận ra đề đang hỏi loại gì, tự đoán hình dạng đáp án trước khi đọc các lựa chọn, rồi dùng mẹo để loại phần còn lại.
 
-Các con số trong bài đếm trên một bộ đề luyện Agents and Workflows gồm 175 câu khác nhau, 715 lựa chọn. Chọn bừa một lựa chọn thì đúng khoảng **27%**, đó là mốc để so.
+Các con số trong bài đếm trên hai bộ đề luyện, đã bỏ câu trùng:
 
-**Giới hạn:** số liệu đếm bằng từ khoá nên là ước lượng, lấy từ một bộ đề và một mảng. Đề thật có thể khác. Các ví dụ dưới đây là tự soạn, không phải câu trong đề.
+| | Mảng | Số câu | Số lựa chọn | Chọn bừa một lựa chọn |
+|---|---|---|---|---|
+| **Bộ 1** | Agents and Workflows | 175 | 715 | đúng 27% |
+| **Bộ 2** | Applications and Integration | 268 | 1113 | đúng 29% |
+
+**Giới hạn:** số liệu đếm bằng từ khoá nên là ước lượng, và mới có hai mảng. Đề thật có thể khác. Các ví dụ dưới đây là tự soạn, không phải câu trong đề.
+
+**Bài học từ việc đo hai lần:** nhiều mẹo rất mạnh ở bộ 1 lại gần như vô dụng ở bộ 2. Chỉ mẹo *cặp sinh đôi* (mục 4) giữ nguyên sức mạnh ở cả hai.
 
 ## 1. Quy trình năm bước
 
@@ -16,7 +23,7 @@ Các con số trong bài đếm trên một bộ đề luyện Agents and Workfl
 
 ## 2. Năm dạng đề
 
-| Dạng | Dấu hiệu | Đề thực sự hỏi | Số câu |
+| Dạng | Dấu hiệu | Đề thực sự hỏi | Số câu (bộ 1) |
 |---|---|---|---|
 | A. Cưỡng chế | "most reliably", "ensures", "prevents" | Cái gì đúng **kể cả khi model làm sai**? | 34 |
 | B. Tìm gốc lỗi | "most directly fixes" | Sửa ở **đúng chỗ sinh lỗi**, không phải chỗ thấy lỗi | 34 |
@@ -24,7 +31,7 @@ Các con số trong bài đếm trên một bộ đề luyện Agents and Workfl
 | D. Chọn hai | "Select two" | Hai lỗi khác nhau, **mỗi đáp án chữa một lỗi** | 18 |
 | E. Hiểu cơ chế | "Which explanation is correct", "what happens" | Bạn có biết quy tắc thật không | phần còn lại |
 
-Các dạng có thể chồng nhau, nên cột cuối không cộng thành 175.
+Các dạng có thể chồng nhau, nên cột cuối không cộng thành 175. Ở bộ 2, "most directly" xuất hiện nhiều nhất (58 câu), còn "most reliably" chỉ có 22 câu.
 
 ### Dạng A: "most reliably"
 Hỏi: *"Nếu model làm sai ở đúng lượt này, thứ gì chặn nó lại?"* Lựa chọn nào không trả lời được thì loại.
@@ -46,7 +53,9 @@ Lần ngược từ triệu chứng về nơi thông tin bị mất hoặc sai l
 | Kết luận "không có dữ liệu" khi tool lỗi | Lỗi bị trả thành kết quả rỗng | Dặn model nghi ngờ kết quả rỗng |
 | Subagent tìm lại từ đầu | Prompt giao việc thiếu thông tin | Tăng số lượt cho nó |
 | Dừng khi còn đang gọi tool | Vòng lặp xét sai `stop_reason` | Dặn model đừng viết chữ trước khi gọi tool |
-| Hỏi lại điều khách vừa nói | Mỗi tin nhắn một session mới | Dặn model đọc lại tin cũ |
+| Hỏi lại điều khách vừa nói | Mỗi tin nhắn một session mới, hoặc request chỉ gửi tin mới nhất | Dặn model đọc lại tin cũ; đưa mã phiên vào `metadata` |
+| Lỗi parse JSON của tool khi streaming | Parse từng mảnh `partial_json` | Bật `strict` |
+| 400 lặp lại ở mọi lần thử | Request sai | Thêm số lần retry |
 
 Mẹo kiểm tra: lựa chọn đúng làm triệu chứng **không thể xuất hiện**. Lựa chọn sai làm nó ít hơn, muộn hơn, hoặc dễ phát hiện hơn.
 
@@ -76,42 +85,56 @@ Rồi đối chiếu ràng buộc về nơi chạy:
 Chọn xong, thử bỏ từng cái: nếu bỏ đi mà vẫn đủ chữa cả hai lỗi, bạn đang chọn trùng.
 
 ### Dạng E: hiểu cơ chế
-Mẹo ít tác dụng ở đây, cần thuộc quy tắc. Ôn [bài 1b](01b_agent_sdk.md): thứ tự xét quyền, thứ tự ưu tiên giữa các hook, `allowed_tools` không cấm gì, subagent không thấy hội thoại.
+Mẹo ít tác dụng ở đây, cần thuộc quy tắc. Ôn [bài 1b](01b_agent_sdk.md): thứ tự xét quyền, thứ tự ưu tiên giữa các hook, `allowed_tools` không cấm gì, subagent không thấy hội thoại. Với câu về API, ôn [mảng 2, phần A](02_applications_integration.md): event streaming, vòng lặp tool, giới hạn của schema.
 
 ### Đề có SCENARIO dài
-Có 36 câu mở đầu bằng một đoạn bối cảnh, dùng lại cho nhiều câu. Đọc phần QUESTION trước, rồi quay lại bối cảnh **chỉ để tìm ràng buộc**. Thường có một chi tiết quyết định giữa hai lựa chọn cuối, ví dụ "mạng yếu" nghĩa là tool phải chạy ở backend, không phải trên thiết bị.
+Cả hai bộ đều có khoảng 40 câu mở đầu bằng một đoạn bối cảnh, dùng lại cho nhiều câu. Đọc phần QUESTION trước, rồi quay lại bối cảnh **chỉ để tìm ràng buộc**. Thường có một chi tiết quyết định giữa hai lựa chọn cuối, ví dụ "mạng yếu" nghĩa là tool phải chạy ở backend, không phải trên thiết bị.
 
 ## 3. Mẹo loại, kèm số liệu
 
-| Lựa chọn nói rằng... | Đúng / xuất hiện | Vì sao thường sai |
-|---|---|---|
-| Nhắc model bằng system prompt, `CLAUDE.md` hoặc mô tả tool | **1 / 82** | Chỉ là đề nghị |
-| Tăng giới hạn, đổi sang model hoặc context lớn hơn | **0 / 45** | Lỗi vẫn còn, chỉ đến muộn hơn |
-| Retry, backoff, gửi lại | 2 / 18 | Lỗi thiết kế thì thử lại vẫn lỗi |
-| `PostToolUse`, cảnh báo, ghi log để xem sau | 2 / 17 | Sự việc đã xảy ra |
-| Có "always", "never", "guarantee", "every possible" | 1 / 13 | Hứa quá mức |
-| Lưu hoặc nạp lại **toàn bộ** transcript | 1 / 12 | Tốn context, vẫn không biết cái gì quan trọng |
-| Nhờ model tự đọc lại, tự kiểm tra | 0 / 10 | Người làm sai tự chấm bài mình |
-| Dùng cache để sửa lỗi hành vi | 0 / 6 | Cache giảm tiền và độ trễ, không đổi nội dung |
+Mỗi ô là số lần **đúng / xuất hiện**.
 
-Dòng đầu không tính các lựa chọn sửa `prompt` hoặc `description` của chính subagent, xem mục 5. Đáp án đúng duy nhất ở dòng này cũng không nhắc model: nó **tắt** việc tự nạp `CLAUDE.md`.
+| Lựa chọn nói rằng... | Bộ 1 | Bộ 2 | Kết luận |
+|---|---|---|---|
+| Tăng giới hạn, đổi sang model hoặc context lớn hơn | 0 / 45 | 6 / 47 | **Vẫn nên nghi ngờ.** Ngoại lệ ở mục 5 |
+| Nhờ model tự đọc lại, tự kiểm tra | 0 / 10 | 0 / 6 | **Loại được**, mẫu còn nhỏ |
+| Có "always", "never", "guarantee", "every possible" | 1 / 13 | 3 / 15 | Hơi nghi ngờ |
+| `PostToolUse`, cảnh báo, ghi log để xem sau | 2 / 17 | 1 / 7 | Hơi nghi ngờ, trừ khi đề yêu cầu ghi lại |
+| Sửa system prompt, `CLAUDE.md` hoặc mô tả tool | 1 / 82 | 26 / 132 | **Chỉ loại khi đề đòi bắt buộc** |
+| Nhắc tới cache | 0 / 6 | 10 / 49 | Không dùng để loại |
+| Retry, backoff, gửi lại | 2 / 18 | 24 / 91 | Không dùng để loại |
+| Lưu hoặc nạp lại **toàn bộ** transcript | 1 / 12 | 2 / 4 | Tuỳ mảng, xem dưới |
+
+**Vì sao cùng một mẹo lại đổi kết quả?** Vì hai mảng hỏi chuyện khác nhau:
+
+- **Prompt, `CLAUDE.md`.** Bộ 1 hay hỏi cách *cưỡng chế*, nên nhắc model là sai. Bộ 2 còn hỏi chỉ dẫn *nên đặt ở đâu*, và khi đó `CLAUDE.md` hay system prompt là đáp án.
+- **Retry, cache.** Ở bộ 2 đây chính là chủ đề được hỏi, nên chúng có mặt trong cả đáp án đúng lẫn sai.
+- **Gửi lại toàn bộ lịch sử.** Với agent chạy dài thì tốn context. Với Messages API thì **bắt buộc**, vì API không nhớ gì.
 
 Nhóm nên nghiêng về:
 
-| Lựa chọn nói rằng... | Đúng / xuất hiện |
-|---|---|
-| Khai báo rõ danh sách tool của subagent hoặc của phiên | 6 / 7 |
-| Hook `PreToolUse` | 10 / 16 |
-| Giao việc **đơn giản** cho model rẻ hơn | Cả bốn đáp án đúng có nhắc tới hạng model đều thuộc loại này |
+| Lựa chọn nói rằng... | Bộ 1 | Bộ 2 |
+|---|---|---|
+| Khai báo rõ danh sách tool của subagent hoặc của phiên | 6 / 7 | chưa đo |
+| Hook `PreToolUse` | 10 / 16 | 4 / 7 |
 
-`PreToolUse` vẫn sai sáu lần, thường vì cấu hình: matcher là đường dẫn, trả `ask` khi cần ép giá trị, trông vào thứ tự đăng ký, hoặc ghi log trước khi biết việc có thành công.
+`PreToolUse` sai thường vì cấu hình: matcher là đường dẫn, trả `ask` khi cần ép giá trị, trông vào thứ tự đăng ký, hoặc ghi log trước khi biết việc có thành công.
+
+Ở bộ 1, cả bốn đáp án đúng có nhắc tới hạng model đều là **giao việc đơn giản cho model rẻ hơn**, không phải đổi sang model mạnh hơn.
 
 ### Các mẹo này đủ để đậu không?
-**Không.** Áp dụng toàn bộ bảng loại lên các câu chọn một, trung bình còn khoảng ba lựa chọn, và đoán bừa trong số đó đúng chừng 36% thay vì 25%. Chúng cũng loại nhầm đáp án đúng ở 7 trên 157 câu. Mẹo dùng để thu hẹp, kiến thức mới là thứ chọn ra đáp án.
+**Không.** Thử loại máy móc theo cả bảng rồi đoán bừa trong phần còn lại, ở các câu chọn một:
+
+| | Đoán bừa | Loại rồi đoán | Loại nhầm đáp án đúng |
+|---|---|---|---|
+| Bộ 1 | 25% | 36% | 7 / 157 câu |
+| Bộ 2 | 25% | 27,5% | **47 / 216 câu** |
+
+Ở bộ 2, mẹo loại gần như không giúp gì. Kiến thức mới là thứ chọn ra đáp án.
 
 ## 4. Mẹo mạnh nhất: cặp sinh đôi
 
-Khi hai lựa chọn có câu chữ gần giống nhau, đáp án đúng nằm trong cặp đó ở **27 trên 28 câu** có cặp như vậy (trong 157 câu chọn một). Người ra đề viết đáp án đúng, rồi đổi một chi tiết để làm bẫy.
+Khi hai lựa chọn có câu chữ gần giống nhau, đáp án đúng nằm trong cặp đó ở **27 / 28 câu** của bộ 1 và **22 / 23 câu** của bộ 2. Chỉ một phần nhỏ số câu có cặp như vậy, nhưng gặp thì rất đáng tin. Người ra đề viết đáp án đúng, rồi đổi một chi tiết để làm bẫy.
 
 Cách làm: bỏ qua phần giống nhau, tìm **đúng chỗ khác**, rồi hỏi chỗ khác đó ứng với ràng buộc nào trong đề.
 
@@ -127,6 +150,11 @@ Cách làm: bỏ qua phần giống nhau, tìm **đúng chỗ khác**, rồi h�
 | Giới hạn cho subagent / cho cả phiên | Nơi đang lặp |
 | Trả `is_error` kèm lý do / kèm mã lỗi ngắn | Kèm lý do model đọc hiểu được |
 | Tên tool đầy đủ / tên server / đường dẫn trong matcher | Tên đầy đủ `mcp__server__tool` |
+| Batch cho mọi request / chỉ cho phần không ai chờ | Chỉ phần không ai chờ |
+| ID lấy từ câu hỏi / ID từ phiên đăng nhập | Phiên đăng nhập |
+| Ghim model ngay trong code / trong cấu hình | Cấu hình, và chỉ đổi sau khi eval đạt |
+| `--output-format json` / thêm `--json-schema` | Có schema, nếu cần ép nội dung |
+| Key do model điền / do backend tạo | Backend |
 
 ## 5. Ngoại lệ: khi mẹo quay lại cắn bạn
 
@@ -141,22 +169,33 @@ Cách làm: bỏ qua phần giống nhau, tìm **đúng chỗ khác**, rồi h�
 
 Phân biệt bằng một câu hỏi: *model **đã được dặn** mà vẫn làm sai, hay **chưa từng được cho biết**?* Đã dặn → cưỡng chế bằng code. Chưa biết → bổ sung thông tin.
 
+**Sửa `CLAUDE.md` hoặc system prompt đúng** khi đề hỏi *chỉ dẫn nên nằm ở đâu*: quy ước cho cả đội, persona, một nguồn chung thay cho nhiều bản sao. Nếu đề có chữ "must" hay "reliably prevents" thì quay về cưỡng chế bằng code.
+
+**Tăng `max_tokens` đúng** khi trace ghi `stop_reason` là `max_tokens`, kể cả khi phần thinking đã ăn hết trần. Lúc đó chính cái trần là gốc lỗi.
+
+**Retry đúng** với lỗi tạm thời: 429 theo `retry-after`, 529 và lỗi giữa luồng thì backoff, có giới hạn số lần. **Sai** với 400, 404 và các lỗi do request.
+
 **`PostToolUse` đúng** khi đề cần ghi lại việc đã làm xong: "every edit must be recorded", "log each email that was sent".
 
 **Thêm agent đúng** khi việc độc lập, đọc nhiều trả ít, hoặc cần người kiểm tra không dính vào bản nháp. Nếu đề nói các phần phụ thuộc nhau, việc nhỏ, hoặc chi phí vừa tăng sau khi tách, thì đáp án là **gộp lại**.
 
-**Giới hạn số lượt đúng** khi đề nói "chạy hàng giờ" và *chưa có* giới hạn. **Tăng** giới hạn thì gần như luôn sai.
+**Giới hạn số lượt đúng** khi đề nói "chạy hàng giờ" và *chưa có* giới hạn. **Tăng** số lượt thì gần như luôn sai.
 
 ## 6. Mẹo không có tác dụng
 
-| Mẹo truyền miệng | Thực tế trên 157 câu chọn một |
-|---|---|
-| Chọn câu dài nhất | Đúng 17%, tệ hơn đoán bừa |
-| Chọn câu ngắn nhất | Đúng 22% |
-| Thiên về một chữ cái | A 41, B 38, C 43, D 35: gần như đều |
-| Thấy từ kỹ thuật lạ thì chọn | Nhiều bẫy dùng tính năng **có thật** nhưng làm việc khác, như `memory`, `background`, `strict`, `timeout` |
+Đo trên các câu chọn một: 157 câu ở bộ 1, 216 câu ở bộ 2.
 
-Với bẫy cuối, hãy tự hỏi: "tính năng này đổi **hành vi nào**?" `strict` ép hình dạng input, không kiểm tra giá trị đúng sai. `background` đổi lúc chờ, không đổi kết quả.
+| Mẹo truyền miệng | Bộ 1 | Bộ 2 |
+|---|---|---|
+| Chọn câu dài nhất | đúng 17% | đúng 20% |
+| Chọn câu ngắn nhất | đúng 22% | đúng 19% |
+| Thiên về một chữ cái | A 41, B 38, C 43, D 35 | A 63, B 56, C 42, D 55 |
+
+Cả ba đều không hơn đoán bừa một cách đáng kể.
+
+**Thấy từ kỹ thuật lạ thì chọn** cũng là mẹo hỏng. Nhiều bẫy dùng tính năng **có thật** nhưng làm việc khác, như `memory`, `background`, `strict`, `timeout`, `metadata`, `idempotentHint`.
+
+Với bẫy này, hãy tự hỏi: "tính năng này đổi **hành vi nào**?" `strict` ép hình dạng input, không kiểm tra giá trị đúng sai. `background` đổi lúc chờ, không đổi kết quả.
 
 ## 7. Khi còn phân vân
 
