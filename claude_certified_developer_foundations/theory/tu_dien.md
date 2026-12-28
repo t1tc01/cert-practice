@@ -5,6 +5,7 @@ Mỗi mục một câu, theo bảng chữ cái. Số trong ngoặc là bài gi�
 ## A–B
 - **Accuracy**: tỷ lệ dự đoán đúng trên tổng số; dễ đánh lừa khi mẫu dương hiếm. (4)
 - **Adaptive thinking**: chế độ để model tự quyết định nghĩ nhiều hay ít. (5)
+- **Advisor tool**: model rẻ làm việc, tự hỏi model mạnh hơn khi gặp chỗ khó. (5)
 - **Agent**: hệ thống trong đó model quyết định bước tiếp theo, lặp tới khi xong. (0b, 1)
 - **Agent SDK**: harness của Claude Code đóng thành thư viện, chạy trên máy bạn. (1, 1b)
 - **`AgentDefinition`**: khai báo một subagent trong Agent SDK. (1b)
@@ -12,6 +13,7 @@ Mỗi mục một câu, theo bảng chữ cái. Số trong ngoặc là bài gi�
 - **`allowed_tools`**: danh sách tool duyệt sẵn trong Agent SDK; không cấm các tool còn lại. (1b)
 - **Allowlist**: danh sách những gì được phép; mọi thứ khác bị cấm. (2, 7)
 - **API key**: chuỗi bí mật xác thực bên gọi API. (0b, 7)
+- **Automatic caching**: một `cache_control` ở ngoài cùng request, API tự dời breakpoint theo hội thoại. (5)
 - **Backoff (exponential)**: tăng dần thời gian chờ giữa các lần thử lại. (2)
 - **Batch**: xử lý bất đồng bộ nhiều request, giảm giá 50%. (2)
 - **Bias**: sai lệch có hệ thống; lấy trung bình không khử được. (4)
@@ -31,6 +33,7 @@ Mỗi mục một câu, theo bảng chữ cái. Số trong ngoặc là bài gi�
 - **Compaction**: thay lịch sử bằng bản tóm tắt. (6)
 - **Content block**: một phần tử có `type` trong `content`. (0b, 2)
 - **Context**: mọi thứ model nhìn thấy trong một lần gọi. (0b)
+- **Context awareness**: API tự báo cho model số token còn lại; chỉ có ở Haiku 4.5 và Sonnet 4.5. (5)
 - **Context window**: kích thước tối đa của context, tính bằng token. (0b)
 - **`custom_id`**: mã bạn đặt cho từng request trong batch để ghép kết quả. (2)
 - **Delimiter**: dấu phân cách các phần của prompt, thường là thẻ XML. (6)
@@ -122,6 +125,7 @@ Mỗi mục một câu, theo bảng chữ cái. Số trong ngoặc là bài gi�
 - **System prompt**: chỉ dẫn của người xây ứng dụng. (0b)
 
 ## T–W
+- **Task budget**: ngân sách token gợi ý cho cả vòng lặp agent, không phải trần cứng. (5)
 - **Temperature, top_p, top_k**: tham số sampling; model mới từ chối giá trị khác mặc định. (5)
 - **Thinking**: phần suy luận trước câu trả lời, tính tiền như output. (5)
 - **Tier**: hạng model theo năng lực, tốc độ, giá. (5)
@@ -134,6 +138,7 @@ Mỗi mục một câu, theo bảng chữ cái. Số trong ngoặc là bài gi�
 - **Transport**: cách vận chuyển thông điệp MCP. (8)
 - **Trust boundary**: đường mà qua đó mức tin cậy của dữ liệu thay đổi. (2)
 - **TTL**: thời gian sống của cache, mặc định 5 phút. (5)
+- **TTFT**: thời gian từ lúc gửi tới chữ đầu tiên. (5)
 - **Turn**: một lượt nói của user hoặc assistant. (0b)
 - **`updatedInput`**: input thay thế do hook `PreToolUse` trả về. (1b)
 - **Validation**: kiểm tra dữ liệu bằng code trước khi dùng. (1, 6)

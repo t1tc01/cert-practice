@@ -101,6 +101,8 @@ Bài đầy đủ: [02_applications_integration](02_applications_integration.md)
 - **A. Cơ chế Messages API**
   - [`stop_reason`](02_applications_integration.md#bảng-stop_reason-đầy-đủ): đọc trường này trước khi dùng `content`.
   - [API không tự làm hộ](02_applications_integration.md#api-không-tự-làm-hộ-bạn): không nhớ hội thoại, không chạy client tool, không giữ thứ tự batch.
+  - [SDK hay HTTP thẳng](02_applications_integration.md#dùng-sdk-hay-gọi-http-thẳng): SDK lo header, retry, phân trang; không làm câu trả lời khác đi.
+  - [Batch](02_applications_integration.md#batch-huỷ-hết-hạn-và-lưu-kết-quả): huỷ rồi vẫn đọc được phần đã xong, kết quả giữ 29 ngày.
   - [Streaming](02_applications_integration.md#đọc-luồng-streaming): gom từng mảnh, thấy `message_stop` mới là đủ.
   - [Vòng lặp tool](02_applications_integration.md#vòng-lặp-tool-bốn-luật-hay-sai): trả mọi `tool_result` trong một user message ngay sau đó.
   - [`tool_choice`](02_applications_integration.md#tool_choice): ép tool thì mất phần chữ, và nhiều model mới không cho ép.
@@ -159,16 +161,31 @@ Bài đầy đủ: [05_model_selection_optimization](05_model_selection_optimiza
 
 - **Cách model sinh chữ**
   - [Đếm token](05_model_selection_optimization.md#token-và-đếm-token): đếm lại cho đúng model đích.
+  - [Ngân sách context](05_model_selection_optimization.md#ngân-sách-context-đếm-cả-request): system, tool, ảnh, lịch sử cộng chỗ cho output phải vừa cửa sổ.
   - [Sampling](05_model_selection_optimization.md#sampling): temperature 0 vẫn không cho kết quả giống hệt.
   - [Thinking và effort](05_model_selection_optimization.md#thinking-và-effort): thinking tính tiền như output và nằm trong `max_tokens`.
+  - [Thinking theo từng model](05_model_selection_optimization.md#thinking-theo-từng-model): Haiku 4.5 dùng `budget_tokens`, model mới dùng `adaptive`.
+  - [Đọc response có thinking](05_model_selection_optimization.md#đọc-response-có-thinking): chọn khối theo `type`; thinking bị ẩn vẫn tính tiền.
+  - [Bị cắt vì thinking](05_model_selection_optimization.md#bị-cắt-vì-thinking-tăng-trần-hay-hạ-effort): cần nhanh thì hạ effort, cần nghĩ sâu thì tăng `max_tokens`.
+  - [Ba loại giới hạn token](05_model_selection_optimization.md#ba-thứ-dễ-nhầm-khi-nói-về-giới-hạn-token): chỉ `max_tokens` là trần cứng.
 - **Chọn model**
   - [Chọn tier](05_model_selection_optimization.md#2-chọn-tier-model): theo từng bước, dựa vào ràng buộc quyết định.
+  - [Đề chưa rõ mục tiêu](05_model_selection_optimization.md#khi-đề-không-nói-ràng-buộc-nào-quan-trọng-nhất): hỏi ngưỡng chất lượng, độ trễ, ngân sách trước.
+  - [Bắt đầu từ đâu](05_model_selection_optimization.md#bắt-đầu-thử-từ-đâu): từ rẻ lên hoặc từ mạnh xuống; thử đổi effort trước khi đổi tier.
+  - [Tiền trên mỗi việc xong](05_model_selection_optimization.md#rẻ-mỗi-request-chưa-chắc-rẻ-mỗi-việc): model rẻ mà phải chạy lại nhiều thì vẫn đắt.
+  - [Kết hợp nhiều model](05_model_selection_optimization.md#kết-hợp-nhiều-model): chia theo bước, routing, advisor tool.
+  - [Cần nhanh hơn](05_model_selection_optimization.md#khi-cần-nhanh-hơn): phân biệt chữ đầu tiên (TTFT) với tốc độ sinh (fast mode).
   - [Lên phiên bản mới](05_model_selection_optimization.md#phát-hành-phiên-bản-mới): giữ nguyên prompt, chạy eval, triển khai từng phần.
+  - [Model bị khai tử](05_model_selection_optimization.md#model-bị-khai-tử): báo trước ít nhất 60 ngày, thử bản thay thế ngay.
+  - [Chuyển model](05_model_selection_optimization.md#chuyển-sang-model-mới-thứ-gì-sẽ-hỏng): prefill, sampling, `budget_tokens`, ép tool là các chỗ hay bị 400.
 - **Giảm chi phí**
   - [Tối ưu chi phí](05_model_selection_optimization.md#3-tối-ưu-chi-phí): đọc `usage` trước, xử lý nguồn tốn nhất trước.
+  - [Điều tra hoá đơn](05_model_selection_optimization.md#dự-báo-và-điều-tra-hoá-đơn): Usage and Cost API theo workspace, log `usage` theo tính năng.
   - [Prompt caching](05_model_selection_optimization.md#4-prompt-caching-từ-gốc): khớp prefix từng byte, thứ ổn định đặt trước.
   - [Đặt breakpoint](05_model_selection_optimization.md#đặt-breakpoint): ở cuối phần ổn định, phần hay đổi nằm phía sau.
+  - [Chọn TTL](05_model_selection_optimization.md#chọn-ttl-theo-khoảng-cách-giữa-hai-request): cách nhau 5 phút tới 1 giờ thì dùng `ttl: "1h"`.
   - [Kẻ phá cache](05_model_selection_optimization.md#kẻ-phá-cache-thầm-lặng): thời gian ở đầu prompt, đổi bộ tool, đổi model.
+  - [Đọc bệnh từ `usage`](05_model_selection_optimization.md#đọc-bệnh-từ-usage): ghi hoài mà không đọc là prefix đổi hoặc quá TTL.
 - **Luyện:** [câu B10–B12](luyen_tap.md#b10-model-test-không-ổn-định) · [lab offline 5](../lab_offline/README.md)
 
 ## 6. Prompt and Context Engineering

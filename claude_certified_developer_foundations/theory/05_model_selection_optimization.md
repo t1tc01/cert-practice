@@ -17,6 +17,34 @@ n = client.messages.count_tokens(
 
 Đừng dùng tokenizer của hãng khác (như `tiktoken`) hay công thức "1 token = 4 ký tự", nhất là với tiếng Việt.
 
+- "4 ký tự" chỉ là mức **trung bình của tiếng Anh**, hợp để hiểu khái niệm chứ không hợp để tính ngân sách.
+- Từ thế hệ Claude 4.7, tokenizer mới cho ra nhiều hơn **khoảng 30%** token với cùng văn bản. Giá mỗi token không đổi thì hoá đơn vẫn tăng.
+- `count_tokens` **miễn phí** và cho con số ước lượng rất sát. Muốn biết chính xác đã tốn bao nhiêu thì đọc `usage` của response.
+
+### Ngân sách context: đếm cả request
+
+Context window chứa **cả input lẫn output**. Vì vậy phải đếm trọn request, gồm system prompt, định nghĩa tool, ảnh và lịch sử, rồi cộng thêm chỗ cho câu trả lời:
+
+```python
+MAX_TOKENS = 8_000
+CUA_SO = 1_000_000                       # context window của model đích
+
+dem = client.messages.count_tokens(
+    model=MODEL, system=SYSTEM, tools=TOOLS, messages=messages,
+).input_tokens
+
+if dem + MAX_TOKENS > CUA_SO:
+    messages = chia_nho(messages)        # hàm bạn tự viết: chia tài liệu, gộp kết quả sau
+```
+
+| Dấu hiệu | Nghĩa | Sửa |
+|---|---|---|
+| 400 "prompt is too long" | Riêng **input** đã quá cửa sổ | Chia nhỏ, tóm tắt, xoá output tool cũ |
+| `stop_reason: model_context_window_exceeded` | Input vừa, nhưng output viết tới lúc **đầy cửa sổ** | Chia nhỏ input. Tăng `max_tokens` vô ích |
+| `stop_reason: max_tokens` | Chạm trần output bạn đặt | Tăng `max_tokens`, hoặc hạ effort |
+
+Thêm tool là thêm input, kể cả khi model chưa gọi tool nào: tên, mô tả và schema đều tính token, và API chèn thêm một đoạn system prompt hướng dẫn dùng tool.
+
 ### Sampling
 Ở mỗi bước, model có một **phân phối xác suất** trên các token kế tiếp rồi **lấy mẫu** một token.
 
@@ -24,9 +52,10 @@ n = client.messages.count_tokens(
 - **top_p**: chỉ lấy trong nhóm token có tổng xác suất đạt p.
 - **top_k**: chỉ lấy trong k token cao nhất.
 
-Hai điều phải nhớ:
+Ba điều phải nhớ:
 1. Kể cả temperature 0 cũng **không** đảm bảo output giống hệt nhau.
 2. Model mới **từ chối** giá trị khác mặc định của cả ba (400). Đáp án "giảm temperature" vì thế thường sai.
+3. Từ phiên bản API `2026-10-21` (SDK Python 2.x trở lên dùng sẵn), gửi `temperature`, `top_p` hay `top_k` là 400 trên **mọi** model, kể cả khi đặt đúng giá trị mặc định.
 
 Hệ quả cho test: assert trên **cấu trúc hoặc tiêu chí**, chạy nhiều lần, không so chuỗi y hệt.
 
@@ -44,6 +73,57 @@ Hệ quả cho test: assert trên **cấu trúc hoặc tiêu chí**, chạy nhi�
 
 Đổi thinking hoặc effort giữa chừng có thể làm mất cache. Hãy cố định theo từng loại tác vụ.
 
+Bốn điều hay bị hỏi về effort:
+
+- **Effort chỉnh cả số lần gọi tool**, không riêng thinking. Agent nghiên cứu bị đặt `low` sẽ tìm ít hơn, bỏ bước kiểm tra chéo, mà câu trả lời vẫn trôi chảy. Đặt effort riêng cho từng tính năng, đừng dùng chung một cấu hình.
+- **Effort là gợi ý, `max_tokens` mới là trần cứng.** Ở `low`, model vẫn có thể nghĩ khi gặp câu khó.
+- **Hạ effort không làm câu trả lời ngắn lại bao nhiêu.** Phần chữ dài thì sửa prompt: "chỉ trả nhãn và một câu lý do".
+- **Mức mặc định khác nhau theo model** (bảng dưới). Đổi model mà không ghi effort thì chất lượng có thể tụt, dù code không đổi. Luôn ghi rõ effort.
+
+### Thinking theo từng model
+
+| Model | Cấu hình thinking | Effort mặc định |
+|---|---|---|
+| Haiku 4.5 | **Chỉ** nhận `{"type": "enabled", "budget_tokens": N}`. Gửi `adaptive` là 400 | Không hỗ trợ effort |
+| Opus 4.6, Sonnet 4.6 | `adaptive`. `budget_tokens` còn chạy nhưng đã deprecated | `high` |
+| Opus 4.7 tới Opus 5, Sonnet 5 | `adaptive`. `budget_tokens` bị 400 | `high` |
+| Sonnet 5.5 | `adaptive`. `budget_tokens` và `disabled` bị 400 | `high` |
+| Opus 5.5, Opus 5.6, Sonnet 5.6 | Như trên, thinking luôn bật | **`medium`** |
+| Haiku 5.5 | `adaptive`. `budget_tokens` bị 400 | **`medium`** |
+
+Với kiểu cũ, `budget_tokens` phải từ 1.024 và **nhỏ hơn `max_tokens`**. Đó là mức nhắm tới: model thường dùng ít hơn, và như vậy không phải là lỗi.
+
+### Đọc response có thinking
+
+- **Không phải lúc nào cũng có khối thinking.** Với câu dễ, adaptive thinking bỏ qua luôn. Code đọc `content[1]` sẽ hỏng ở đúng những câu ngắn. Chọn khối theo `type`:
+
+```python
+tra_loi = "".join(k.text for k in response.content if k.type == "text")
+```
+
+- **Phần thinking bạn thấy không phải phần bạn trả tiền.** Trên model mới, khối thinking mặc định để **trống**; đặt `display: "summarized"` thì có bản tóm tắt. Cả hai trường hợp đều tính tiền **toàn bộ** thinking gốc, nên `display` không giúp tiết kiệm.
+- Vì thế đừng ước lượng output bằng cách đếm chữ hiển thị. Đọc `usage.output_tokens`; phần thinking nằm ở `usage.output_tokens_details.thinking_tokens`. Khi streaming, lấy ở `message_delta`.
+- Muốn hiện phần tóm tắt cho người dùng khi streaming: hiển thị `thinking_delta`, và **giữ nguyên khối thinking kèm chữ ký** khi lưu lượt đó để gửi lại.
+
+### Bị cắt vì thinking: tăng trần hay hạ effort?
+
+Cùng triệu chứng: `stop_reason: max_tokens`, gần hết output là thinking. Đọc ràng buộc trong đề để chọn:
+
+| Đề nói | Chọn |
+|---|---|
+| Việc đơn giản, cần chữ đầu tiên ra nhanh | **Hạ effort** |
+| Eval cho thấy việc này cần suy luận sâu | **Tăng `max_tokens`**, chừa chỗ cho cả thinking lẫn câu trả lời |
+
+### Ba thứ dễ nhầm khi nói về giới hạn token
+
+| | Phạm vi | Có cưỡng chế không |
+|---|---|---|
+| `max_tokens` | Một request | **Có**, cắt ngang |
+| `task_budget` (beta) | Cả vòng lặp agent, nhiều request | Không. Model thấy số còn lại và tự liệu sức |
+| Context awareness | Cả context window | Không. Haiku 4.5 và Sonnet 4.5 **tự được API báo** số token còn lại sau mỗi lần gọi tool, bạn không cần tự chèn |
+
+`task_budget` quá nhỏ làm agent **từ chối hoặc bỏ dở việc**. Đo mức dùng thật rồi đặt lại cho vừa, và vẫn giữ `max_tokens` làm trần cứng.
+
 ## 2. Chọn tier model
 
 **Tier** là hạng model trong cùng một họ, đánh đổi giữa năng lực, tốc độ và giá: Haiku (nhanh, rẻ), Sonnet (cân bằng), Opus và Fable (mạnh, đắt hơn).
@@ -58,6 +138,55 @@ Hệ quả cho test: assert trên **cấu trúc hoặc tiêu chí**, chạy nhi�
 
 Chọn **theo từng bước**, không theo sản phẩm. Ví dụ hệ thống ticket: phân loại (nhỏ) → trích dữ liệu (nhỏ/vừa) → soạn trả lời khiếu nại pháp lý (mạnh).
 
+### Khi đề không nói ràng buộc nào quan trọng nhất
+
+- **Đề chưa có mục tiêu** ("chọn model tốt nhất giúp tôi"): việc đầu tiên là hỏi cho rõ ngưỡng chất lượng, độ trễ và ngân sách.
+- **Cả ba đều quan trọng:** đo cả ba cùng lúc trên dữ liệu của mình rồi mới chọn. Đừng chốt hai cái rồi mới xem cái thứ ba.
+- **Điểm benchmark công khai** không trả lời được câu hỏi nào về tác vụ của bạn.
+
+### Bắt đầu thử từ đâu
+
+| Cách | Hợp với | Làm thế nào |
+|---|---|---|
+| **Từ rẻ lên** | Khối lượng lớn, việc đơn giản, cần nhanh, làm prototype | Thử Haiku với eval của mình, chỉ lên tier khi đo thấy thiếu |
+| **Từ mạnh xuống** | Suy luận khó, sai là đắt | Thử Opus trước, đạt rồi mới hạ effort hoặc hạ tier |
+
+Trước khi đổi tier, thử **đổi effort trên model đang dùng**: ít thay đổi hơn mà thường đủ. Nếu mọi mức effort đều không đạt, lúc đó mới lên tier **rẻ nhất vượt qua eval**.
+
+### Rẻ mỗi request chưa chắc rẻ mỗi việc
+
+Tier nhỏ có giá token thấp hơn, nhưng nếu nó cần nhiều lượt hơn hoặc hay phải chạy lại thì tổng tiền có thể tăng. Hãy so:
+
+```
+chi phí mỗi việc thành công = tổng tiền API / số việc hoàn thành đạt yêu cầu
+```
+
+| | Tiền mỗi lần chạy | Tỷ lệ xong việc | Tiền mỗi việc xong |
+|---|---|---|---|
+| Tier nhỏ | 0,03 USD | 50% | **0,06 USD** |
+| Tier vừa | 0,05 USD | 95% | **0,053 USD** |
+
+### Kết hợp nhiều model
+
+| Cách | Chạy thế nào | Chọn khi |
+|---|---|---|
+| **Chia theo bước** | Tier nhỏ đọc và gán nhãn, tier mạnh viết báo cáo | Bước tốn token nhất lại là bước dễ |
+| **Routing** | Phân loại request, việc dễ và việc khó đi hai đường | Đầu vào có hai nhóm khác hẳn nhau. Eval **riêng** từng đường |
+| **Advisor tool** (beta) | Model rẻ làm việc, tự hỏi model mạnh khi gặp chỗ khó | Phần lớn bước đơn giản, thỉnh thoảng mới khó, và khó biết trước là lúc nào |
+
+### Khi cần nhanh hơn
+
+**TTFT** (time to first token) là thời gian tới chữ đầu tiên. **Tốc độ sinh** là số token mỗi giây sau đó. Hai thứ khác nhau, nên phải đo đúng cái đề đòi.
+
+| Vấn đề | Cách xử lý |
+|---|---|
+| Người dùng nhìn màn hình trống | **Streaming**, và đo TTFT khi đang bật streaming |
+| Chữ đầu ra chậm vì model nghĩ lâu | Hạ effort |
+| Chữ đầu ra chậm vì prompt dài lặp lại | Prompt caching |
+| Đoạn trả lời dài chạy ra quá chậm | **Fast mode**, hoặc tier nhanh hơn |
+
+**Fast mode** (`speed: "fast"`): **cùng một model**, không giảm chất lượng, sinh token nhanh hơn tới 2,5 lần với **giá cao hơn**. Nó cải thiện tốc độ sinh chứ không cải thiện TTFT, chỉ có ở một số model, và đổi qua lại giữa hai tốc độ làm mất cache.
+
 ### Phát hành phiên bản mới
 1. Pin phiên bản hiện tại.
 2. Chạy regression eval trên bản ứng viên với **prompt giống hệt**, để biết khác biệt đến từ model.
@@ -65,6 +194,33 @@ Chọn **theo từng bước**, không theo sản phẩm. Ví dụ hệ thống 
 4. Triển khai theo giai đoạn: 5% → 25% → 100%, có đường quay lại.
 
 "Mới hơn" hay "lớn hơn" không tự động là "tốt hơn cho prompt của tôi". Alias trôi lấy mất quyền quyết định thời điểm hành vi thay đổi.
+
+**Bộ regression phải giống traffic thật.** Hai kiểu lọt lưới hay gặp trong đề:
+
+- Bộ test do lập trình viên tự viết lúc ra mắt, thiếu các kiểu input đang phổ biến → lấy mẫu từ **traffic gần đây**, có đáp án đã xác nhận.
+- Bộ test toàn ca ngắn, nhưng lỗi chỉ hiện ở phiên dài → thêm **phiên dài trọn vẹn**.
+
+**Models API** (`client.models.retrieve(id)`, `client.models.list()`) cho biết giới hạn token và khả năng của từng model lúc chạy. Dùng nó để **đọc thông số**, đừng dùng nó để tự chọn "bản mới nhất" lúc khởi động.
+
+### Model bị khai tử
+
+**Deprecated** là vẫn chạy nhưng đã có ngày ngừng. **Retired** là gọi vào sẽ lỗi 404. Với model đã phát hành rộng rãi, Anthropic báo trước **ít nhất 60 ngày**.
+
+"Vẫn đang chạy tốt" không phải lý do để chờ. Nhận thông báo là chạy eval với bản thay thế ngay, để còn thời gian sửa prompt trước ngày ngừng.
+
+### Chuyển sang model mới: thứ gì sẽ hỏng
+
+| Trong request cũ | Trên model mới | Sửa |
+|---|---|---|
+| Prefill lượt assistant | 400 (từ 4.6) | Structured outputs |
+| `temperature`, `top_p`, `top_k` khác mặc định | 400 (từ 4.7) | Bỏ đi, viết yêu cầu vào prompt |
+| `thinking: enabled` + `budget_tokens` | 400 (từ 4.7) | `adaptive` + `effort` |
+| `thinking: disabled` | 400 trên Opus và Sonnet từ 5.5. Haiku 5.5 vẫn nhận ở effort `high` trở xuống | Bỏ đi, hạ effort |
+| `tool_choice` ép `any` hoặc `tool` | 400 trên Opus và Sonnet từ 5.5 | `auto` + `strict`, dặn trong prompt |
+| Không ghi effort | Chạy được, nhưng mặc định có thể **thấp hơn** | Ghi rõ, chọn mức bằng eval |
+| Số token đo trên model cũ | Lệch khoảng 30% nếu tokenizer khác | Đếm lại, sửa `max_tokens` và dự báo chi phí |
+
+Chuyển sang model **cũ hơn hoặc nhỏ hơn** cũng có thể hỏng: Haiku 4.5 không nhận `adaptive`.
 
 ## 3. Tối ưu chi phí
 
@@ -77,7 +233,14 @@ Chọn **theo từng bước**, không theo sản phẩm. Ví dụ hệ thống 
 | `cache_read_input_tokens` | Đọc từ cache, rẻ hơn nhiều |
 | `output_tokens` | Output, gồm cả thinking |
 
-Tổng input = cộng cả ba trường đầu.
+Tổng input = cộng cả ba trường đầu. Mọi phép kiểm tra "sắp đầy context chưa" cũng phải dùng **tổng** này:
+
+```python
+u = response.usage
+tong_input = u.input_tokens + (u.cache_read_input_tokens or 0) + (u.cache_creation_input_tokens or 0)
+```
+
+Bật cache xong mà chỉ nhìn `input_tokens`, bạn sẽ thấy số rất nhỏ trong khi context đã gần đầy.
 
 | Nguồn chi phí lớn nhất | Cách xử lý |
 |---|---|
@@ -86,6 +249,24 @@ Tổng input = cộng cả ba trường đầu.
 | Output dài | Giới hạn độ dài trong prompt, hạ effort |
 | Không ai chờ | **Batch** (−50%) |
 | Việc dễ chạy trên model to | Đổi tier cho bước đó |
+
+- **Token output đắt hơn token input**, thường gấp 5 lần. Dự báo mà áp giá input cho tất cả thì luôn thấp hơn hoá đơn.
+- **Batch và caching cộng dồn được.** Việc qua đêm có chung một khối dài thì dùng cả hai. Batch có thể chạy quá 5 phút, nên cân nhắc TTL 1 giờ.
+- **Haiku 5.5 có hai mức giá:** prompt trên 100.000 token bị tính giá cao hơn cho **cả request**, và token đọc từ cache vẫn được đếm vào mốc đó. Các model 1M khác giữ một mức giá.
+- **Cần cùng một câu chữ mỗi lần xem?** Sinh một lần, lưu lại rồi phục vụ bản đã lưu. Vừa rẻ vừa không đổi chữ.
+
+### Dự báo và điều tra hoá đơn
+
+**Dự báo:** lấy mẫu request thật, đếm token bằng model đích, chia theo loại (input thường, cache, output), nhân với số request và đơn giá.
+
+**Hoá đơn lệch dự báo:** tìm đúng chỗ lệch trước khi chỉnh bất cứ thứ gì.
+
+| Câu hỏi | Xem ở đâu |
+|---|---|
+| Workspace, model hay loại token nào tăng? | **Usage and Cost API**, nhóm theo từng chiều. Cần Admin API key |
+| Tính năng nào trong app tăng? | Log `usage` **theo từng tính năng**, hoặc tách key/workspace |
+| Token như cũ mà tiền tăng? | Có ai bật fast mode không: nhóm theo `speed`, xem `usage.speed` |
+| Bật fallback khi bị từ chối, tiền không khớp? | Cộng từng mục trong `usage.iterations` theo giá của **model ở mục đó**. `usage` ngoài cùng chỉ là lượt được trả về |
 
 ## 4. Prompt caching từ gốc
 
@@ -120,6 +301,28 @@ messages=[{"role": "user", "content": f"Hôm nay {today}. {cau_hoi}"}],   # ph�
 
 - **Xếp lớp theo nhịp thay đổi:** tools (hiếm khi đổi) → tài liệu (đổi theo ngày) → hội thoại (đổi mỗi lượt).
 - **Rolling breakpoint:** hội thoại dài ra thì đặt breakpoint ở khối cuối, dời theo mỗi lượt.
+- **Đặt breakpoint ở khối cuối cùng còn giống nhau** giữa các request. Đặt trên câu hỏi thay đổi mỗi lần thì lần nào cũng ghi, không lần nào đọc.
+- **Breakpoint không cache từng đoạn riêng.** Mỗi breakpoint lưu toàn bộ từ đầu tới vị trí đó. Thêm breakpoint thứ hai sau dòng thời gian không cứu được gì.
+- **Phần dùng chung đứng trước phần riêng.** Ví dụ email cho nhiều công ty: hướng dẫn chung → catalog của công ty → hồ sơ từng khách.
+
+**Automatic caching:** đặt một `cache_control` ở **ngoài cùng** request, API tự đặt breakpoint vào khối cuối và dời theo hội thoại. Hợp với chat nhiều lượt. Không hợp khi khối cuối mỗi lần một khác, như phân loại từng tin: khi đó tự đặt breakpoint sau phần cố định.
+
+```python
+response = client.messages.create(
+    model=MODEL, max_tokens=1000, system=SYSTEM, messages=messages,
+    cache_control={"type": "ephemeral", "ttl": "1h"},     # bỏ ttl thì là 5 phút
+)
+```
+
+### Chọn TTL theo khoảng cách giữa hai request
+
+| Request cách nhau | Chọn | Vì sao |
+|---|---|---|
+| Dưới 5 phút | 5 phút (mặc định) | Mỗi lần đọc lại làm mới thời gian |
+| 5 phút tới 1 giờ | **1 giờ** | Ghi đắt hơn (2×) nhưng lần sau đọc được. Có lời từ **lần đọc thứ hai** |
+| Trên 1 giờ | Thường không nên cache | Cache hết hạn trước khi dùng lại |
+
+"Người dùng quay lại sau 10–20 phút, lần nào cũng ghi cache" là tín hiệu của TTL 1 giờ.
 
 ### Kẻ phá cache thầm lặng
 | Lỗi | Sửa |
@@ -129,10 +332,23 @@ messages=[{"role": "user", "content": f"Hôm nay {today}. {cau_hoi}"}],   # ph�
 | `json.dumps` không `sort_keys`, thứ tự tool thay đổi | Cố định thứ tự |
 | Thêm bớt tool giữa hội thoại | Giữ nguyên bộ tool (tools đứng đầu prefix) |
 | Đổi model giữa hội thoại | Cache riêng theo từng model |
+| Đổi `tool_choice` giữa hội thoại | Mất cache phần hội thoại. Giữ nguyên, điều hướng bằng lời trong message |
+| Đổi `effort` hoặc thinking theo từng lượt | Giữ một mức cho cả hội thoại |
+| Đổi qua lại `speed` thường và nhanh | Chọn một tốc độ cho cả hội thoại |
 | Bắn 50 request cold cùng lúc | Gửi **một** request trước để ghi cache, bắt đầu nhận response rồi gửi phần còn lại |
 | Một lượt thêm hơn 20 khối | Thêm breakpoint ở giữa |
 
 **Kiểm chứng:** `cache_read_input_tokens` phải lớn hơn 0 từ lần thứ hai.
+
+### Đọc bệnh từ `usage`
+
+| Ghi cache | Đọc cache | `input_tokens` | Bệnh | Sửa |
+|---|---|---|---|---|
+| Mỗi request | 0 | Nhỏ | Prefix đổi mỗi lần, hoặc request cách nhau quá TTL | Dời phần hay đổi xuống sau breakpoint; hoặc TTL 1 giờ |
+| 0 | 0 | Lớn | Prefix ngắn hơn ngưỡng, hoặc breakpoint đặt quá sớm | Dời breakpoint xuống **cuối** khối dài |
+| 0 | Không đổi | **Tăng dần** | Chỉ cache system prompt, lịch sử vẫn trả giá đầy đủ | Thêm breakpoint ở khối mới nhất |
+| Tăng vọt ở vài lượt | Tụt về 0 ở lượt đó | Nhỏ | Một lượt thêm quá 20 khối | Thêm breakpoint ở cuối lượt trước |
+| Nhỏ | Rất lớn | Nhỏ | Cache tốt, nhưng context sắp đầy | Xoá output tool cũ, tóm tắt |
 
 ## 5. Ví dụ giải đề
 
@@ -147,12 +363,33 @@ Dòng thời gian đổi theo giây và nằm đầu prefix, nên không lần n
 1. `max_tokens=300`, effort cao, câu trả lời trống, `stop_reason: max_tokens`. Vì sao?
 2. Agent chạy cả giờ mà `input_tokens` chỉ 4.000. Có phải chi phí input rất thấp?
 3. Chi phí: 90% là output. Bật prompt caching có đúng hướng không?
+4. Chuyển việc từ Sonnet 4.6 xuống Haiku 4.5, giữ `thinking: adaptive`, mọi request đều 400. Sửa gì?
+5. Đổi agent sang tier rẻ hơn mà hoá đơn cuối tháng lại tăng. So sánh con số nào?
+6. Nhân viên hỏi mỗi 20 phút trên cùng một sổ tay dài. Lần nào cũng ghi cache. Bỏ cache hay đổi TTL?
+7. Câu trả lời khoảng 600 token mà `output_tokens` là 3.800, khối thinking thì trống. Có bị tính nhầm không?
+8. Code đọc `content[1]` chạy đúng với câu khó, hỏng với câu ngắn. Vì sao?
 
 <details><summary>Đáp án</summary>
 
 1. Thinking dùng hết ngân sách. Tăng `max_tokens` hoặc hạ effort.
 2. Chưa chắc. Đó chỉ là phần không qua cache, phải cộng thêm hai trường cache.
 3. Không. Caching chỉ giảm input. Giới hạn độ dài output và effort trước.
+4. Haiku 4.5 chỉ nhận `enabled` kèm `budget_tokens`, và số này phải nhỏ hơn `max_tokens`.
+5. Tổng tiền trên mỗi việc hoàn thành. Tier rẻ có thể cần nhiều lượt hơn và phải chạy lại nhiều hơn.
+6. Đổi TTL sang 1 giờ. Bỏ cache thì hết phí ghi, nhưng vẫn trả giá đầy đủ cho cả sổ tay ở mọi câu hỏi.
+7. Không. Phần còn lại là thinking bị ẩn, vẫn tính như output. Muốn giảm thì hạ effort và kiểm tra lại bằng eval.
+8. Câu ngắn không có khối thinking nên chữ nằm ở `content[0]`. Chọn khối theo `type`.
 </details>
+
+## Khác biệt với đề luyện
+- **Đổi effort mà vẫn giữ cache:** đề luyện chọn "giữ một mức effort". Các model mới có thêm cách đổi effort theo từng message (beta) mà không mất cache. Đề không nhắc tới tính năng này thì chọn theo đề.
+- **`budget_tokens`:** đề gọi là trần trên. Tài liệu hiện tại gọi là mức nhắm tới, còn trần cứng là `max_tokens`. Ý chung vẫn đúng: dùng ít hơn là bình thường.
+
+## Nguồn
+Đối chiếu với tài liệu chính thức ngày 28/12/2026. Giá và tên model đổi nhanh, hãy xem lại trước khi thi.
+
+- [Chọn model](https://platform.claude.com/docs/en/about-claude/models/choosing-a-model) · [Giá](https://platform.claude.com/docs/en/about-claude/pricing) · [Model bị khai tử](https://platform.claude.com/docs/en/about-claude/model-deprecations)
+- [Effort](https://platform.claude.com/docs/en/build-with-claude/effort) · [Adaptive thinking](https://platform.claude.com/docs/en/build-with-claude/adaptive-thinking) · [Task budget](https://platform.claude.com/docs/en/build-with-claude/task-budgets) · [Fast mode](https://platform.claude.com/docs/en/build-with-claude/fast-mode)
+- [Đếm token](https://platform.claude.com/docs/en/build-with-claude/token-counting) · [Context window](https://platform.claude.com/docs/en/build-with-claude/context-windows) · [Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) · [Usage and Cost API](https://platform.claude.com/docs/en/manage-claude/usage-cost-api)
 
 Tiếp theo: [Mảng 6: Prompt and Context Engineering](06_prompt_context_engineering.md)

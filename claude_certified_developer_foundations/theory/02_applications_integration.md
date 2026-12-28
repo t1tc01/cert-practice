@@ -22,7 +22,7 @@
 | `pause_turn` | Vòng lặp server tool tạm nghỉ | Gửi lại **nguyên** content assistant, không thêm user message |
 | `refusal` | Từ chối vì an toàn, vẫn là **HTTP 200** | Xử lý riêng, đừng đọc content như câu trả lời |
 | `stop_sequence` | Gặp chuỗi dừng bạn đặt | Đọc trường `stop_sequence` |
-| `model_context_window_exceeded` | Đầy context window | Coi như bị cắt cụt |
+| `model_context_window_exceeded` | Đầy context window | Coi như bị cắt cụt. Chia nhỏ input, tăng `max_tokens` không giúp |
 | `schema_enforcement_failed` | Model mới (sau thế hệ 5.5) không khớp được schema | Bỏ response, không chạy tool trong đó |
 
 Năm giá trị đầu là phần cốt lõi của kỳ thi. Hãy luôn có nhánh mặc định cho giá trị lạ.
@@ -48,6 +48,54 @@ Nhiều đáp án sai trong đề gán cho API một khả năng nó không có.
 | Kết quả batch trả về đúng thứ tự gửi | Không. Ghép bằng `custom_id` |
 
 Ngoại lệ đang ở bản beta là *message threads*: API giữ hội thoại trong **thời gian ngắn**, nên backend vẫn phải lưu bản của mình.
+
+### Dùng SDK hay gọi HTTP thẳng
+
+SDK **không làm Claude trả lời khác đi**. Nó chỉ lo phần vận chuyển. Hai bên ra kết quả khác nhau thì bật log của SDK, so từng trường của hai request.
+
+| SDK lo sẵn | Gọi HTTP thẳng thì tự làm |
+|---|---|
+| Header xác thực, `anthropic-version`, `content-type` | Gửi đủ cả ba. Thiếu `anthropic-version` là 400 |
+| Retry lỗi tạm thời | Tự viết backoff và jitter |
+| Đọc luồng SSE, kiểu dữ liệu, phân trang | Tự parse |
+
+Gọi HTTP thẳng hợp với thiết bị nhúng hoặc ngôn ngữ không có SDK.
+
+| Tình huống trong đề | Cách làm |
+|---|---|
+| Xử lý mỗi loại lỗi một kiểu | Bắt đúng lớp lỗi: `RateLimitError`, `BadRequestError`... |
+| Danh sách luôn chỉ có 20 dòng | `.data` là **một trang**. Lặp thẳng trên kết quả để SDK tự lật trang |
+| App async bị đứng khi chờ Claude | `AsyncAnthropic` và `await` |
+| Tham số mới, SDK đang ghim chưa có | `extra_body` ở môi trường thử, nâng SDK xong thì chuyển về tham số thường |
+| Phân biệt trường `null` với trường không có | Kiểm tra tên trường trong `model_fields_set` |
+| Xem request thật sự gửi đi | `ANTHROPIC_LOG=debug`. Log chứa cả prompt, đừng bật bừa ở production |
+| TypeScript đi qua proxy công ty | `fetchOptions`: Node.js dùng `dispatcher` với `ProxyAgent` của `undici`, Bun dùng `proxy` |
+| Nâng SDK làm CI báo lỗi kiểu | Bản **minor** có thể đổi kiểu dữ liệu. Ghim đúng phiên bản trong lockfile, nâng định kỳ qua pull request |
+
+```python
+import anthropic
+
+client = anthropic.Anthropic(timeout=60.0)          # giây; đặt rõ thay vì để mặc định 10 phút
+
+try:
+    response = client.messages.create(model=MODEL, max_tokens=1000, messages=messages)
+except anthropic.RateLimitError:                    # 429: lỗi tạm thời
+    dua_lai_hang_cho(messages)
+except anthropic.BadRequestError as loi:            # 400: gửi lại cũng hỏng
+    ghi_log_va_bo(messages, loi)
+
+for batch in client.messages.batches.list(limit=20):    # tự lật hết các trang
+    print(batch.id, batch.processing_status)
+```
+
+**Hiện chữ dần trên trình duyệt:** backend mở streaming với Claude rồi chuyển tiếp cho trình duyệt qua SSE hoặc WebSocket. Phía Claude chỉ là SSE trên HTTP thường, không cần WebSocket. API key luôn ở lại backend.
+
+### Batch: huỷ, hết hạn và lưu kết quả
+
+- **Huỷ không có nghĩa là mất hết.** Trạng thái `canceling` chưa phải kết thúc. Đợi `processing_status` thành `ended` rồi đọc kết quả: request nào xong trước lúc huỷ vẫn có, và vẫn tính tiền.
+- **Kết quả tải được trong 29 ngày** kể từ lúc tạo batch. Sau đó batch vẫn hiện trong danh sách nhưng kết quả không còn. Cần lâu hơn thì lưu về kho của mình ngay khi batch xong.
+- **Giới hạn mỗi batch:** 100.000 request hoặc 256 MB, chạm mốc nào trước thì dừng ở đó.
+- Request `errored`, `canceled` và `expired` không bị tính tiền.
 
 ### Đọc luồng streaming
 
@@ -186,6 +234,8 @@ Dùng được: `enum`, `const`, `anyOf`, `format` như `email` và `date`, `min
 > **Khác biệt với đề luyện:** có câu coi `minLength`, `maxLength` cũng gây lỗi 400. Tài liệu hiện tại ghi là nhận nhưng không ép. Cách xử lý như nhau: bỏ khỏi schema, kiểm tra trong code.
 
 SDK Python và TypeScript, khi nhận Pydantic hoặc Zod, tự gỡ các ràng buộc này trước khi gửi rồi kiểm tra lại ở phía bạn. Schema viết tay thì được gửi nguyên.
+
+**Từng schema đều đúng mà request vẫn bị 400 vì quá phức tạp?** Giới hạn tính trên **tổng mọi schema `strict`** trong request. Với Claude 5.5 trở về trước: tối đa 20 tool `strict`, **24 tham số không bắt buộc**, 16 tham số kiểu `anyOf` hoặc cho phép `null`. Model mới hơn bỏ các con số này nhưng vẫn từ chối schema quá phức tạp. Cách sửa: tham số có giá trị mặc định thì chuyển thành bắt buộc, và chỉ bật `strict` cho tool quan trọng.
 
 **Ba bẫy khi thiết kế schema:**
 - **Trường bắt buộc mà dữ liệu có thể thiếu** → model bịa. Cho phép `null`, giữ `required`, và dặn trả `null` khi không thấy.
