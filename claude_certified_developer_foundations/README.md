@@ -2,13 +2,14 @@
 
 Học theo ba lớp: **lý thuyết** (hiểu từ gốc) → **lab** (nhìn tận mắt) → **luyện tập** (giải tình huống).
 
-Bắt đầu ở [Bài 0: Nền tảng](theory/00_nen_tang.md). Gặp từ lạ thì tra [từ điển](theory/tu_dien.md).
+Xem toàn cảnh ở [Mục 0: Cây kiến thức](theory/00_cay_kien_thuc.md), rồi học từ [Bài 0b: Nền tảng](theory/00_nen_tang.md). Gặp từ lạ thì tra [từ điển](theory/tu_dien.md).
 
 ## Lộ trình
 
 | # | Mảng | Lý thuyết | Thực hành |
 |---|---|---|---|
-| 0 | Nền tảng: token, context, API, agent | [00](theory/00_nen_tang.md) | – |
+| 0 | **Cây kiến thức: mục lục toàn bộ, mỗi ý một câu** | [cây](theory/00_cay_kien_thuc.md) | – |
+| 0b | Nền tảng: token, context, API, agent | [0b](theory/00_nen_tang.md) | – |
 | 1 | Agents and Workflows | [01](theory/01_agents_workflows.md) | [lab_agents_workflows](lab_agents_workflows/README.md) |
 | 1b | Claude Agent SDK: quyền, hook, session, subagent | [01b](theory/01b_agent_sdk.md) | – |
 | 2 | Applications and Integration | [02](theory/02_applications_integration.md) | [lab_messages_api](lab_messages_api/README.md), [lab_app_boundary](lab_app_boundary/README.md), [offline 1–2](lab_offline/README.md) |

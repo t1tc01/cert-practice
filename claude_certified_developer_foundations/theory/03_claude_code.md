@@ -6,7 +6,7 @@ Thực hành: [lab hook thật](../lab_agents_workflows/04_claude_code_hooks/REA
 
 ## 1. Định nghĩa gốc
 
-**Claude Code** là một harness (xem [bài 0](00_nen_tang.md)) do Anthropic xây: nó bọc Claude bằng tool đọc/sửa file, chạy lệnh, quản lý context và hệ thống quyền.
+**Claude Code** là một harness (xem [bài 0b](00_nen_tang.md)) do Anthropic xây: nó bọc Claude bằng tool đọc/sửa file, chạy lệnh, quản lý context và hệ thống quyền.
 
 | Khái niệm | Định nghĩa |
 |---|---|

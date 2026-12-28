@@ -1,6 +1,6 @@
-# Bài 0: Nền tảng, định nghĩa từ gốc
+# Bài 0b: Nền tảng, định nghĩa từ gốc
 
-Đọc bài này trước mọi bài khác. Mỗi khái niệm được xây trên khái niệm ngay trước nó. Nếu gặp từ lạ ở bài sau, tra [từ điển](tu_dien.md).
+Đọc bài này trước mọi bài khác. Mỗi khái niệm được xây trên khái niệm ngay trước nó. Nếu gặp từ lạ ở bài sau, tra [từ điển](tu_dien.md). Muốn thấy toàn cảnh trước, xem [cây kiến thức](00_cay_kien_thuc.md).
 
 ## 1. Model là gì?
 

@@ -1,0 +1,260 @@
+# Mục 0: Cây kiến thức
+
+> Nhìn toàn bộ kỳ thi trong một trang, biết mỗi ý nằm ở đâu, và bấm vào là tới đúng chỗ.
+
+**Cách dùng**
+- **Mới bắt đầu:** đọc cây tổng bên dưới, rồi học [bài 0b](00_nen_tang.md). Chưa hiểu hết các nhánh cũng không sao.
+- **Đang học:** mỗi dòng gồm link tới mục trong bài và **một câu cần nhớ**. Bấm vào khi câu đó còn lạ.
+- **Trước khi thi:** che phần sau dấu hai chấm, tự nói ra câu cần nhớ. Dòng nào không nói được thì mở lại mục đó.
+
+Gặp từ lạ thì tra [từ điển](tu_dien.md), hoặc xem bảng định nghĩa ở đầu mỗi bài.
+
+## Cây tổng
+
+```
+CCDV-F
+│
+├─ GỐC
+│  └─ 0b  Nền tảng              Model chỉ đoán chữ: không nhớ, không tự chạy gì
+│
+├─ XÂY AGENT
+│  ├─ 1   Agents and Workflows  Chọn cách đơn giản nhất đủ dùng
+│  ├─ 1b  Claude Agent SDK      Đặt luật đúng chỗ: quyền, hook, session, subagent
+│  └─ 3   Claude Code           Cấu hình đúng phạm vi, chọn đúng cách mở rộng
+│
+├─ NỐI VỚI HỆ THỐNG
+│  ├─ 2   Applications          Gọi API đúng cơ chế, xử lý lỗi theo bản chất
+│  └─ 8   Tools and MCP         Mô tả tool cho rõ, nối hệ thống theo chuẩn chung
+│
+├─ LÀM CHO TỐT VÀ RẺ
+│  ├─ 6   Prompt and Context    Đưa đúng thứ vào context, bỏ thứ thừa
+│  ├─ 5   Model Selection       Chọn model theo từng bước, tối ưu chỗ tốn nhất
+│  └─ 4   Eval and Debugging    Đo trước khi kết luận, tìm lớp gây lỗi
+│
+├─ GIỮ AN TOÀN
+│  └─ 7   Security and Safety   Giả định model sẽ bị lừa, giới hạn thiệt hại
+│
+└─ LUYỆN THI                    Dạng đề, đề theo mảng, đề trộn, từ điển
+```
+
+Các nhánh dưới đây xếp theo số để dễ tra.
+
+---
+
+## 0b. Nền tảng
+
+Bài đầy đủ: [00_nen_tang](00_nen_tang.md)
+
+- **Model**
+  - [Model là gì](00_nen_tang.md#1-model-là-gì): đoán phần tiếp theo, nên có thể sai mà vẫn trôi chảy.
+  - [Token](00_nen_tang.md#2-token): đơn vị của tiền, giới hạn và thời gian.
+  - [Context](00_nen_tang.md#3-context-window-và-context): thứ gì không đưa vào thì model không biết.
+- **Gọi API**
+  - [Request và response](00_nen_tang.md#4-api-request-response): `content` là danh sách khối, không phải một chuỗi.
+  - [Role và system prompt](00_nen_tang.md#5-role-turn-system-prompt): `system` là chỉ dẫn của bạn, `user` là thứ gửi vào.
+  - [Stateless](00_nen_tang.md#6-stateless-api-không-nhớ-gì): app phải gửi lại lịch sử ở mỗi lần gọi.
+- **Cách suy nghĩ khi giải đề**
+  - [Từ một lần gọi tới agent](00_nen_tang.md#7-từ-một-lần-gọi-tới-agent): workflow thì code quyết định bước tiếp, agent thì model quyết định.
+  - [Tất định và xác suất](00_nen_tang.md#8-tất-định-và-xác-suất-trục-xương-sống-của-kỳ-thi): việc phải đúng mọi lần thì để code lo.
+  - [Bốn câu hỏi giải đề](00_nen_tang.md#9-bốn-câu-hỏi-giải-hầu-hết-câu-tình-huống): lớp nào, nguyên nhân hay triệu chứng, đơn giản hơn không, cưỡng chế chưa.
+
+## 1. Agents and Workflows
+
+Bài đầy đủ: [01_agents_workflows](01_agents_workflows.md)
+
+- **Chọn thiết kế**
+  - [Kiến trúc](01_agents_workflows.md#2-chọn-kiến-trúc): một lần gọi → workflow → agent, dừng ở cái đầu tiên đủ dùng.
+  - [Năm mẫu workflow](01_agents_workflows.md#các-mẫu-workflow-nên-thuộc): nối chuỗi, phân luồng, song song, chia việc động, sinh rồi chấm.
+  - [Nơi chạy](01_agents_workflows.md#3-chọn-runtime): thiếu người làm hạ tầng thì managed, dữ liệu không được rời mạng thì tự host.
+- **Chạy cho đúng**
+  - [Vòng lặp](01_agents_workflows.md#4-vòng-lặp-đúng): tiếp tục khi `tool_use`, xong khi `end_turn`, giới hạn cứng nằm ở harness.
+  - [Hook dạng lệnh shell](01_agents_workflows.md#5-hook): exit 2 thì chặn, exit 1 thì tool vẫn chạy.
+  - [Chẩn đoán](01_agents_workflows.md#6-bảng-chẩn-đoán): gọi tên pattern còn thiếu, đừng tăng số lượt.
+- **Luyện:** [đề mảng 1](de_mang_1.md) · [câu B1–B2](luyen_tap.md#b1-agents-điều-tra-mở) · [lab agent](../lab_agents_workflows/README.md)
+
+## 1b. Claude Agent SDK
+
+Bài đầy đủ: [01b_agent_sdk](01b_agent_sdk.md)
+
+- **Quyền**
+  - [Sáu bước xét](01b_agent_sdk.md#2-quyền-sáu-bước-xét-một-lệnh-gọi): `allowed_tools` là duyệt sẵn, không phải giới hạn.
+  - [Chọn cơ chế](01b_agent_sdk.md#chọn-cơ-chế): muốn cấm thì dùng `disallowed_tools`, muốn soi tham số thì dùng hook.
+- **Hook**
+  - [Chọn sự kiện](01b_agent_sdk.md#chọn-sự-kiện): `PreToolUse` để ngăn, `PostToolUse` để ghi việc đã xong.
+  - [Năm bẫy](01b_agent_sdk.md#năm-bẫy-của-hook): matcher so tên tool, trả `{}` là không có ý kiến, hook hỏng thì mặc định cho qua.
+- **Vòng đời một lần chạy**
+  - [Kết quả cuối](01b_agent_sdk.md#4-kết-thúc-một-lần-chạy): đọc `subtype` trước khi dùng `result`.
+  - [Session](01b_agent_sdk.md#5-session-giữ-hội-thoại): nhiều khách thì lưu `session_id` của từng người và dùng `resume`.
+  - [Khi bị tóm tắt](01b_agent_sdk.md#khi-context-bị-tóm-tắt): luật để ở `CLAUDE.md`, tiến độ ghi ra đĩa.
+- **Subagent**
+  - [Nhận được gì](01b_agent_sdk.md#nó-nhận-được-gì): không thấy hội thoại của agent chính.
+  - [Đặt đúng trường](01b_agent_sdk.md#đặt-đúng-thứ-vào-đúng-trường): `description` là khi nào giao, `prompt` là luôn làm thế nào, `tools` là được làm gì.
+  - [Khi nào nên dùng](01b_agent_sdk.md#khi-nào-nên-và-không-nên-dùng): đọc nhiều trả ít, hoặc các phần độc lập.
+  - [Điều phối](01b_agent_sdk.md#điều-phối-nhiều-subagent): kết quả dài thì ghi ra file, trả đường dẫn kèm tóm tắt.
+- **Tra nhanh:** [từ triệu chứng tới chỗ sửa](01b_agent_sdk.md#7-đọc-triệu-chứng-tìm-chỗ-sửa)
+- **Luyện:** [đề mảng 1](de_mang_1.md)
+
+## 2. Applications and Integration
+
+Bài đầy đủ: [02_applications_integration](02_applications_integration.md)
+
+- **A. Cơ chế Messages API**
+  - [`stop_reason`](02_applications_integration.md#bảng-stop_reason-đầy-đủ): đọc trường này trước khi dùng `content`.
+  - [API không tự làm hộ](02_applications_integration.md#api-không-tự-làm-hộ-bạn): không nhớ hội thoại, không chạy client tool, không giữ thứ tự batch.
+  - [Streaming](02_applications_integration.md#đọc-luồng-streaming): gom từng mảnh, thấy `message_stop` mới là đủ.
+  - [Vòng lặp tool](02_applications_integration.md#vòng-lặp-tool-bốn-luật-hay-sai): trả mọi `tool_result` trong một user message ngay sau đó.
+  - [`tool_choice`](02_applications_integration.md#tool_choice): ép tool thì mất phần chữ, và nhiều model mới không cho ép.
+  - [Idempotency key](02_applications_integration.md#tool-có-tác-dụng-phụ-idempotency-key): backend tạo key, không để model điền.
+  - [Ép schema](02_applications_integration.md#ép-schema-hai-chỗ-khác-nhau): `output_config.format` cho câu trả lời, `strict` cho tham số tool.
+  - [Web fetch](02_applications_integration.md#web-fetch-url-phải-có-sẵn-trong-hội-thoại): URL chỉ nằm trong system prompt thì bị từ chối.
+  - [Nhiều ảnh](02_applications_integration.md#gửi-nhiều-ảnh): muốn so sánh thì gửi chung một request, mỗi ảnh một khối có nhãn.
+- **B. Ranh giới ứng dụng**
+  - [Cái gì được đi qua](02_applications_integration.md#b-ranh-giới-ứng-dụng): chỉ gửi trường cần thiết, lịch sử giữ ở server, trường có thể thiếu thì cho phép `null`.
+- **C. Cấu hình và SDLC**
+  - [Năm nguyên tắc](02_applications_integration.md#năm-nguyên-tắc): ghim phiên bản model, coi prompt là code, CI chạy eval.
+  - [Cấu hình cho cả đội](02_applications_integration.md#cấu-hình-claude-code-cho-cả-đội): CI chưa trust thì bỏ qua allow rule, deny rule và hook vẫn có hiệu lực.
+- **D. Khả năng chống chịu**
+  - [Bảng lỗi](02_applications_integration.md#bảng-lỗi): retry 429 và 5xx, không retry các lỗi 4xx khác.
+  - [Nhân số lần thử](02_applications_integration.md#bẫy-nhân-số-lần-thử): SDK đã retry sẵn 2 lần, chỉ giữ một lớp retry.
+  - [200 chưa phải thành công](02_applications_integration.md#streaming-200-chưa-phải-là-thành-công): giữa luồng vẫn có thể có `event: error`.
+  - [Lần sinh dài](02_applications_integration.md#lần-sinh-dài): có người chờ thì streaming, không ai chờ thì batch.
+  - [Files API](02_applications_integration.md#files-api): `.docx` và `.xlsx` phải chuyển đổi trước, không nhận `file_id` từ người dùng cuối.
+- **Luyện:** [đề mảng 2](de_mang_2.md) · [câu A1–A8](luyen_tap.md#a1-tool-call-bị-cắt-giữa-chuỗi) · [câu B3–B4](luyen_tap.md#b3-integration-lỗi-429) · [lab Messages API](../lab_messages_api/README.md) · [lab ranh giới](../lab_app_boundary/README.md) · [lab offline 1–2](../lab_offline/README.md)
+
+## 3. Claude Code
+
+Bài đầy đủ: [03_claude_code](03_claude_code.md)
+
+- **Cấu hình**
+  - [`CLAUDE.md`](03_claude_code.md#2-claudemd-context-thường-trực): là lời đề nghị, giữ dưới 200 dòng.
+  - [Settings](03_claude_code.md#3-settings-và-thứ-tự-ưu-tiên): managed cao nhất, luật quyền xét deny → ask → allow.
+  - [Permission mode](03_claude_code.md#4-permission-mode): `bypassPermissions` chỉ dùng trong môi trường cô lập.
+- **Vận hành**
+  - [Headless và CI](03_claude_code.md#5-headless-và-ci): `claude -p` với quyền hẹp qua `--allowedTools`.
+  - [Phiên dài](03_claude_code.md#6-quản-lý-phiên-dài): cùng việc thì `/compact`, việc khác thì `/clear`.
+- **Mở rộng**
+  - [Chọn cơ chế](03_claude_code.md#7-chọn-cơ-chế-mở-rộng): mỗi lần phải xảy ra → hook, thỉnh thoảng mới dùng → skill, hệ thống ngoài → MCP.
+  - [Skill và slash command](03_claude_code.md#skill-và-slash-command): quy trình có tác dụng phụ thì chỉ để người gọi.
+- **Luyện:** [câu B5–B7](luyen_tap.md#b5-claude-code-quy-trình-phát-hành) · [lab hook thật](../lab_agents_workflows/04_claude_code_hooks/README.md)
+
+## 4. Eval, Testing, and Debugging
+
+Bài đầy đủ: [04_eval_testing_debugging](04_eval_testing_debugging.md)
+
+- **Đo**
+  - [Vì sao cần eval](04_eval_testing_debugging.md#1-vì-sao-cần-eval): không có số thì "tốt hơn" chỉ là cảm giác.
+  - [Precision và recall](04_eval_testing_debugging.md#3-precision-recall-và-bẫy-accuracy): sợ bỏ sót thì nhìn recall, sợ báo oan thì nhìn precision.
+  - [Quy trình](04_eval_testing_debugging.md#4-quy-trình-eval): đổi một thứ, chạy lại toàn bộ, so theo từng category.
+- **Chấm**
+  - [Cách chấm](04_eval_testing_debugging.md#5-chọn-cách-chấm): code trước, rồi tới judge, rồi tới người.
+  - [Xác thực judge](04_eval_testing_debugging.md#judge-cũng-là-model-cần-được-xác-thực): lấy trung bình nhiều lần chỉ giảm nhiễu, không giảm bias.
+  - [Chấm agent bằng trace](04_eval_testing_debugging.md#6-kiểm-thử-agent-bằng-trace): kiểm tra việc đã làm, không chỉ câu trả lời cuối.
+- **Tìm lỗi**
+  - [Chẩn đoán](04_eval_testing_debugging.md#7-chẩn-đoán-failure-mode): trước tiên xem model thực sự nhận được gì.
+- **Luyện:** [câu B8–B9](luyen_tap.md#b8-eval-prompt-mới) · [lab offline 3–4](../lab_offline/README.md)
+
+## 5. Model Selection and Optimization
+
+Bài đầy đủ: [05_model_selection_optimization](05_model_selection_optimization.md)
+
+- **Cách model sinh chữ**
+  - [Đếm token](05_model_selection_optimization.md#token-và-đếm-token): đếm lại cho đúng model đích.
+  - [Sampling](05_model_selection_optimization.md#sampling): temperature 0 vẫn không cho kết quả giống hệt.
+  - [Thinking và effort](05_model_selection_optimization.md#thinking-và-effort): thinking tính tiền như output và nằm trong `max_tokens`.
+- **Chọn model**
+  - [Chọn tier](05_model_selection_optimization.md#2-chọn-tier-model): theo từng bước, dựa vào ràng buộc quyết định.
+  - [Lên phiên bản mới](05_model_selection_optimization.md#phát-hành-phiên-bản-mới): giữ nguyên prompt, chạy eval, triển khai từng phần.
+- **Giảm chi phí**
+  - [Tối ưu chi phí](05_model_selection_optimization.md#3-tối-ưu-chi-phí): đọc `usage` trước, xử lý nguồn tốn nhất trước.
+  - [Prompt caching](05_model_selection_optimization.md#4-prompt-caching-từ-gốc): khớp prefix từng byte, thứ ổn định đặt trước.
+  - [Đặt breakpoint](05_model_selection_optimization.md#đặt-breakpoint): ở cuối phần ổn định, phần hay đổi nằm phía sau.
+  - [Kẻ phá cache](05_model_selection_optimization.md#kẻ-phá-cache-thầm-lặng): thời gian ở đầu prompt, đổi bộ tool, đổi model.
+- **Luyện:** [câu B10–B12](luyen_tap.md#b10-model-test-không-ổn-định) · [lab offline 5](../lab_offline/README.md)
+
+## 6. Prompt and Context Engineering
+
+Bài đầy đủ: [06_prompt_context_engineering](06_prompt_context_engineering.md)
+
+- **Context**
+  - [Phiên dài](06_prompt_context_engineering.md#2-quản-lý-context-cho-phiên-dài): xoá output tool cũ, tóm tắt lịch sử, đưa luật ra khỏi chat.
+- **Prompt**
+  - [Cấu trúc](06_prompt_context_engineering.md#cấu-trúc): tài liệu dài đặt trước, câu hỏi đặt sau.
+  - [Sửa theo bằng chứng](06_prompt_context_engineering.md#sửa-prompt-theo-bằng-chứng): gỡ chỉ dẫn mâu thuẫn trước khi thêm chữ.
+  - [Input không tin cậy](06_prompt_context_engineering.md#input-không-tin-cậy): escape rồi mới chèn vào thẻ.
+- **Output**
+  - [Structured output](06_prompt_context_engineering.md#4-structured-output-và-parse-phòng-thủ): schema đúng hình dạng, không đảm bảo đúng sự thật.
+  - [Parse phòng thủ](06_prompt_context_engineering.md#khi-buộc-phải-parse-văn-bản-tự-do): hỏng thì báo lỗi to, không thay bằng số 0.
+- **Neo vào nguồn**
+  - [Grounding](06_prompt_context_engineering.md#5-grounding-và-trích-nguồn): trích đoạn trước, trả lời sau, cho phép "không tìm thấy".
+  - [Full-context hay retrieval](06_prompt_context_engineering.md#full-context-hay-retrieval): nhỏ và ổn định thì đưa hết, lớn và đổi nhanh thì truy xuất.
+- **Luyện:** [câu B13–B14](luyen_tap.md#b13-prompt-edge-case) · [lab offline 6–7](../lab_offline/README.md)
+
+## 7. Security and Safety
+
+Bài đầy đủ: [07_security_safety](07_security_safety.md)
+
+- **Prompt injection**
+  - [Vì sao prompt không đủ](07_security_safety.md#2-vì-sao-injection-không-thể-sửa-hết-bằng-prompt): hãy hỏi "nếu bị lừa, nó làm được gì tệ nhất?".
+  - [Bộ ba nguy hiểm](07_security_safety.md#bộ-ba-nguy-hiểm): dữ liệu nhạy cảm, nội dung lạ, kênh gửi ra ngoài. Gỡ một là cắt được đường.
+  - [Các lớp phòng thủ](07_security_safety.md#các-lớp-phòng-thủ): bớt tool, người duyệt và allowlist host là tất định.
+- **Guardrail**
+  - [Thứ tự từ mạnh tới yếu](07_security_safety.md#3-guardrail-tất-định): gỡ khả năng → quyền hẹp → sandbox → deny hoặc hook → người duyệt.
+  - [Subagent](07_security_safety.md#subagent): mỗi subagent chỉ có tool nó cần.
+- **Khoá và quyền**
+  - [Giữ key ở đâu](07_security_safety.md#kiến-trúc-đúng): ở proxy phía server, không nằm trong app của người dùng.
+  - [Quy tắc cho key](07_security_safety.md#quy-tắc): tách theo môi trường và dịch vụ, xoay vòng theo lịch, theo dõi mức dùng.
+  - [Khi key bị lộ](07_security_safety.md#khi-key-bị-lộ): thu hồi ngay, dọn lịch sử git là việc phụ.
+- **Luyện:** [câu B15–B16](luyen_tap.md#b15-security-agent-đọc-web) · [lab offline 8](../lab_offline/README.md)
+
+## 8. Tools and MCP
+
+Bài đầy đủ: [08_tools_mcp](08_tools_mcp.md)
+
+- **Thiết kế tool**
+  - [Mô tả tool](08_tools_mcp.md#2-thiết-kế-tool): model chỉ dựa vào tên, mô tả và schema để chọn.
+  - [Kết quả](08_tools_mcp.md#định-hình-kết-quả): trả về phần nhỏ nhất đủ để làm bước tiếp.
+  - [Báo lỗi](08_tools_mcp.md#lỗi-có-thể-hành-động): nói rõ sai gì và làm gì tiếp, không trả stack trace.
+  - [An toàn](08_tools_mcp.md#an-toàn): tham số do model điền là input không tin cậy.
+- **MCP**
+  - [Ba primitive](08_tools_mcp.md#ba-primitive-phân-biệt-bằng-ai-điều-khiển): tool do model gọi, resource do app đính kèm, prompt do người dùng chọn.
+  - [Transport](08_tools_mcp.md#chọn-transport): một máy thì stdio, dùng chung thì Streamable HTTP.
+  - [Bẫy stdio](08_tools_mcp.md#bẫy-stdio): log phải ra stderr.
+  - [Cấu hình](08_tools_mcp.md#cấu-hình-trong-claude-code): để trong `.mcp.json` và commit, token chỉ là tham chiếu tới biến môi trường.
+  - [Hai loại lỗi](08_tools_mcp.md#hai-loại-lỗi): `isError` để model tự sửa, lỗi giao thức là chuyện khác.
+- **Chọn cơ chế**
+  - [Tool, MCP hay Skill](08_tools_mcp.md#4-chọn-cơ-chế-capability): MCP cho khả năng kết nối, Skill cho cách làm.
+- **Luyện:** [câu B17–B18](luyen_tap.md#b17-tools-tool-trả-quá-nhiều) · [lab offline 9](../lab_offline/README.md)
+
+## Luyện thi
+
+- **Cách chọn đáp án:** [Dạng đề và mẹo](dang_de.md)
+  - [Quy trình năm bước](dang_de.md#1-quy-trình-năm-bước): đọc câu hỏi cuối trước, tự đoán đáp án rồi mới đọc lựa chọn.
+  - [Năm dạng đề](dang_de.md#2-năm-dạng-đề): "most reliably", "most directly fixes" và "fits best" hỏi ba thứ khác nhau.
+  - [Mẹo loại](dang_de.md#3-mẹo-loại-kèm-số-liệu): giúp nghi ngờ đúng chỗ, không thay được kiến thức.
+  - [Cặp sinh đôi](dang_de.md#4-mẹo-mạnh-nhất-cặp-sinh-đôi): hai lựa chọn gần giống nhau thì so đúng chỗ khác.
+  - [Ngoại lệ](dang_de.md#5-ngoại-lệ-khi-mẹo-quay-lại-cắn-bạn): model chưa được cho biết thì sửa prompt mới đúng.
+- **Làm đề theo thứ tự**
+  1. [Đề mảng 1](de_mang_1.md): 33 câu.
+  2. [Đề mảng 2](de_mang_2.md): 36 câu.
+  3. [Luyện tập có đáp án](luyen_tap.md): 26 câu, có đủ cả 8 mảng.
+  4. [Đề trộn](de_thi_thu.md): 60 câu của mảng 1 và 2, làm sau cùng.
+
+---
+
+## Những ý nằm ở nhiều nhánh
+
+Một câu hỏi thường chạm hai, ba nhánh cùng lúc. Bảng này gom các ý hay gặp lại, để bạn thấy mỗi nơi nói về mặt nào.
+
+| Ý | Đọc ở | Điều cần phân biệt |
+|---|---|---|
+| **Hook** | [1](01_agents_workflows.md#5-hook), [1b](01b_agent_sdk.md#3-hook-trong-sdk), [3](03_claude_code.md#7-chọn-cơ-chế-mở-rộng), [7](07_security_safety.md#3-guardrail-tất-định) | Lệnh shell dùng exit code, hàm trong SDK trả object |
+| **Quyền** | [1b](01b_agent_sdk.md#2-quyền-sáu-bước-xét-một-lệnh-gọi), [3](03_claude_code.md#3-settings-và-thứ-tự-ưu-tiên), [7](07_security_safety.md#3-guardrail-tất-định) | Duyệt sẵn khác với giới hạn. Deny luôn thắng allow |
+| **Subagent** | [1b](01b_agent_sdk.md#6-subagent), [6](06_prompt_context_engineering.md#2-quản-lý-context-cho-phiên-dài), [7](07_security_safety.md#subagent) | Giữ context sạch, và cũng là cách chia quyền |
+| **Context đầy** | [1b](01b_agent_sdk.md#khi-context-bị-tóm-tắt), [3](03_claude_code.md#6-quản-lý-phiên-dài), [6](06_prompt_context_engineering.md#2-quản-lý-context-cho-phiên-dài) | Xoá, tóm tắt và ghi ra ngoài là ba việc khác nhau |
+| **Schema** | [2](02_applications_integration.md#ép-schema-hai-chỗ-khác-nhau), [6](06_prompt_context_engineering.md#4-structured-output-và-parse-phòng-thủ), [8](08_tools_mcp.md#2-thiết-kế-tool) | Đúng hình dạng chưa phải là đúng nội dung |
+| **Lỗi tool** | [2](02_applications_integration.md#vòng-lặp-tool-bốn-luật-hay-sai), [8](08_tools_mcp.md#lỗi-có-thể-hành-động), [8 (MCP)](08_tools_mcp.md#hai-loại-lỗi) | API viết `is_error`, MCP viết `isError` |
+| **Input không tin cậy** | [2](02_applications_integration.md#b-ranh-giới-ứng-dụng), [6](06_prompt_context_engineering.md#input-không-tin-cậy), [7](07_security_safety.md#các-lớp-phòng-thủ) | Escape giữ cấu trúc, không chặn được lời dụ |
+| **Phiên bản model** | [2](02_applications_integration.md#năm-nguyên-tắc), [5](05_model_selection_optimization.md#phát-hành-phiên-bản-mới) | Ghim trước, chỉ đổi khi eval đạt |
+| **Giới hạn vòng lặp** | [1](01_agents_workflows.md#4-vòng-lặp-đúng), [1b](01b_agent_sdk.md#4-kết-thúc-một-lần-chạy) | Có giới hạn là đúng, tăng giới hạn thường không sửa được gốc |
+
+Tiếp theo: [Bài 0b: Nền tảng](00_nen_tang.md)

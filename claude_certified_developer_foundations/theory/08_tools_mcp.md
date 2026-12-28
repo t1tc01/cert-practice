@@ -157,4 +157,4 @@ Hỏi ba câu: capability **nằm ở đâu**, **ai bảo trì**, Claude **khám
 3. Mô tả hai tool: ghi rõ khi nào dùng và khi nào không dùng từng cái.
 </details>
 
-Ôn lại: [Luyện tập](luyen_tap.md) · [Từ điển](tu_dien.md)
+Ôn lại: [Cây kiến thức](00_cay_kien_thuc.md) · [Luyện tập](luyen_tap.md) · [Từ điển](tu_dien.md)
