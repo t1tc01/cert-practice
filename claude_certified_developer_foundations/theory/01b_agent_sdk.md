@@ -265,4 +265,4 @@ Hai dạng đáp án sai gặp nhiều nhất là nhờ model cố hơn và ghi 
 - [Sessions](https://code.claude.com/docs/en/agent-sdk/sessions) và [session storage](https://code.claude.com/docs/en/agent-sdk/session-storage)
 - [Subagents](https://code.claude.com/docs/en/agent-sdk/subagents)
 
-Tiếp theo: [Mảng 2: Applications and Integration](02_applications_integration.md)
+Tiếp theo: [Mảng 2: Applications and Integration](02_applications_integration.md) · Luyện cách chọn đáp án: [Dạng đề](dang_de.md)

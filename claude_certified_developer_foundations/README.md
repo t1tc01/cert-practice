@@ -18,6 +18,7 @@ Bắt đầu ở [Bài 0: Nền tảng](theory/00_nen_tang.md). Gặp từ lạ 
 | 6 | Prompt and Context Engineering | [06](theory/06_prompt_context_engineering.md) | [offline 6–7](lab_offline/README.md) |
 | 7 | Security and Safety | [07](theory/07_security_safety.md) | [offline 8](lab_offline/README.md) |
 | 8 | Tools and MCP | [08](theory/08_tools_mcp.md) | [offline 9](lab_offline/README.md) |
+| – | Dạng đề và mẹo chọn đáp án | [dang_de](theory/dang_de.md) | – |
 | – | Ôn tập: 26 câu có đáp án | [luyen_tap](theory/luyen_tap.md) | – |
 
 `lab_offline` không cần API key. Ba lab còn lại gọi API thật và tốn tiền (trừ các bài trên giấy và bài hook).

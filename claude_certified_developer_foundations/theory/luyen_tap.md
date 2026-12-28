@@ -1,6 +1,6 @@
 # Luyện tập có đáp án
 
-Tự trả lời trước khi mở. Với mỗi câu, hãy nói được **vì sao các cách khác sai**: đề thi hay đặt đáp án "nghe hợp lý nhưng chỉ chữa triệu chứng".
+Tự trả lời trước khi mở. Với mỗi câu, hãy nói được **vì sao các cách khác sai**: đề thi hay đặt đáp án "nghe hợp lý nhưng chỉ chữa triệu chứng". Cách nhận ra từng loại bẫy: [Dạng đề và mẹo chọn](dang_de.md).
 
 - **Phần A**: 8 câu trong ghi chú của bạn. Ghi chú không kèm các lựa chọn, nên ở hai câu "chọn hai", đáp án là các quy tắc đúng để bạn đối chiếu với lựa chọn trong đề.
 - **Phần B**: 18 câu tự soạn thêm để phủ các mảng còn lại. Đây không phải câu hỏi thi thật.
