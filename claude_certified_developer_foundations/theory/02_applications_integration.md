@@ -257,11 +257,23 @@ SDK Python và TypeScript, khi nhận Pydantic hoặc Zod, tự gỡ các ràng 
 **Ba bẫy khi thiết kế schema:**
 - **Trường bắt buộc mà dữ liệu có thể thiếu** → model bịa. Cho phép `null`, giữ `required`, và dặn trả `null` khi không thấy.
 - **Không có chỗ để nói "không tìm thấy"** → thêm trường trạng thái, ví dụ `"answered"` và `"not_found"`.
-- **Cần trích dẫn nguồn:** citations và `output_config.format` không đi cùng nhau, API trả 400. Cần JSON thì đặt đoạn trích vào một trường trong schema.
+- **Cần trích dẫn nguồn:** citations và `output_config.format` không đi cùng nhau, API trả 400. Cần JSON thì đặt đoạn trích vào một trường trong schema. Cần citations thật thì xem mục "Vừa cần trích dẫn, vừa cần từng trường" bên dưới.
 
 Schema đúng không có nghĩa là nội dung đúng. Mã đơn hàng vẫn phải đối chiếu với hệ thống thật.
 
 **Mỗi báo cáo phải đủ năm mục cố định?** Đừng dùng mảng `sections`, vì schema không ép được số phần tử. Khai báo năm trường bắt buộc: `tom_tat`, `nguyen_nhan`, `anh_huong`... Thiếu mục nào là sai schema ngay.
+
+### Vừa cần trích dẫn, vừa cần từng trường
+Trích ba trường từ hợp đồng, và kiểm toán phải thấy đoạn gốc của mỗi giá trị. Lỗi 400 nằm ở việc **bật hai tính năng cùng lúc**, nên đổi PDF sang văn bản thuần hay sang `search_result` vẫn 400.
+
+| Thứ bắt buộc phải có | Giữ | Bỏ |
+|---|---|---|
+| JSON chắc chắn đúng hình dạng | `output_config.format`, thêm trường chứa đoạn trích | Citations. Code tự kiểm tra đoạn trích có thật trong tài liệu |
+| Trích dẫn do API gắn vào từng giá trị | Citations | `output_config.format`. Xin **mỗi trường một dòng** `tên: giá trị`, rồi code tách dòng |
+
+Đừng bỏ schema rồi dặn "chỉ trả về một object JSON": làm vậy citations có thể rất ít hoặc không có. Tách dòng xong vẫn phải kiểm tra mỗi trường có giá trị **và** có ít nhất một citation, vì API không đảm bảo cả hai.
+
+Nguồn: [Citations, mục "Get structured data with citations"](https://platform.claude.com/docs/en/build-with-claude/citations#get-structured-data-with-citations)
 
 ### Web fetch: URL phải có sẵn trong hội thoại
 Tool `web_fetch` chỉ mở URL đã xuất hiện trong **user message**, kết quả client tool, hoặc kết quả tìm kiếm trước đó. URL chỉ nằm trong **system prompt** hoặc do model tự viết ra thì bị từ chối, thử lại cũng vô ích.
@@ -329,7 +341,7 @@ Lưu ý phân biệt: *required* và *nullable* là hai chuyện. Trường **b�
 | Khi nào dùng tool, tham số nghĩa là gì | Mô tả tool | Dồn hết vào `system` |
 | Ai được xem gì, hạn mức, chống trùng | **Code của bạn** | Dặn trong prompt |
 | Gói cước, tên thành phố của khách | Chữ trong prompt | Để trong `metadata`: model **không nhìn thấy** trường này |
-| Email, đánh giá, trang web | User content, có thẻ bao | Nối vào `system` |
+| Email, đánh giá, trang web | Tốt nhất là `tool_result` ([mảng 7](07_security_safety.md#đặt-nội-dung-lạ-vào-tool_result)). Không có tool thì user content, có thẻ bao | Nối vào `system`, kể cả khi đã bọc thẻ XML |
 
 Người dùng chọn tiếng Nhật trong app thì ghi thẳng vào `system`: "Luôn trả lời bằng tiếng Nhật". Để model tự đoán theo tin nhắn thì tin có lẫn tiếng Anh sẽ làm nó đổi giọng.
 

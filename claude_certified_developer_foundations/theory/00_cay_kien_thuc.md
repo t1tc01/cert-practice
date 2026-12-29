@@ -111,6 +111,7 @@ Bài đầy đủ: [02_applications_integration](02_applications_integration.md)
   - [`tool_choice`](02_applications_integration.md#tool_choice): ép tool thì mất phần chữ, và nhiều model mới không cho ép.
   - [Idempotency key](02_applications_integration.md#tool-có-tác-dụng-phụ-idempotency-key): backend tạo key, không để model điền.
   - [Ép schema](02_applications_integration.md#ép-schema-hai-chỗ-khác-nhau): `output_config.format` cho câu trả lời, `strict` cho tham số tool.
+  - [Trích dẫn và từng trường](02_applications_integration.md#vừa-cần-trích-dẫn-vừa-cần-từng-trường): citations không đi cùng schema; cần citations thì xin mỗi trường một dòng.
   - [Web fetch](02_applications_integration.md#web-fetch-url-phải-có-sẵn-trong-hội-thoại): URL chỉ nằm trong system prompt thì bị từ chối.
   - [Nhiều ảnh](02_applications_integration.md#gửi-nhiều-ảnh): muốn so sánh thì gửi chung một request, mỗi ảnh một khối có nhãn.
   - [PDF](02_applications_integration.md#gửi-pdf): mỗi file một khối `document` có tên, quá 600 trang thì chia theo chương.
@@ -166,6 +167,7 @@ Bài đầy đủ: [04_eval_testing_debugging](04_eval_testing_debugging.md)
   - [Vì sao cần eval](04_eval_testing_debugging.md#1-vì-sao-cần-eval): không có số thì "tốt hơn" chỉ là cảm giác.
   - [Precision và recall](04_eval_testing_debugging.md#3-precision-recall-và-bẫy-accuracy): sợ bỏ sót thì nhìn recall, sợ báo oan thì nhìn precision.
   - [Quy trình](04_eval_testing_debugging.md#4-quy-trình-eval): đổi một thứ, chạy lại toàn bộ, so theo từng category.
+  - [Cải thiện một nhóm](04_eval_testing_debugging.md#cải-thiện-một-nhóm-mà-không-làm-hỏng-nhóm-khác): cập nhật bộ eval theo câu hỏi thật, sửa prompt, đo lại mọi nhóm.
 - **Chấm**
   - [Cách chấm](04_eval_testing_debugging.md#5-chọn-cách-chấm): code trước, rồi tới judge, rồi tới người.
   - [Xác thực judge](04_eval_testing_debugging.md#judge-cũng-là-model-cần-được-xác-thực): lấy trung bình nhiều lần chỉ giảm nhiễu, không giảm bias.
@@ -220,10 +222,12 @@ Bài đầy đủ: [06_prompt_context_engineering](06_prompt_context_engineering
   - [Input không tin cậy](06_prompt_context_engineering.md#input-không-tin-cậy): escape rồi mới chèn vào thẻ.
 - **Output**
   - [Structured output](06_prompt_context_engineering.md#4-structured-output-và-parse-phòng-thủ): schema đúng hình dạng, không đảm bảo đúng sự thật.
+  - [Đúng schema chưa phải đúng sự thật](06_prompt_context_engineering.md#đúng-schema-giống-nhau-và-đúng-sự-thật-là-ba-chuyện-khác-nhau): đối chiếu với hệ thống thật, việc rủi ro thì có người duyệt.
+  - [Không có structured outputs](06_prompt_context_engineering.md#nền-tảng-không-có-structured-outputs-viết-prompt-thế-nào): ghi schema vào prompt và dặn chỉ trả về object.
   - [Parse phòng thủ](06_prompt_context_engineering.md#khi-buộc-phải-parse-văn-bản-tự-do): hỏng thì báo lỗi to, không thay bằng số 0.
 - **Neo vào nguồn**
   - [Grounding](06_prompt_context_engineering.md#5-grounding-và-trích-nguồn): trích đoạn trước, trả lời sau, cho phép "không tìm thấy".
-  - [Full-context hay retrieval](06_prompt_context_engineering.md#full-context-hay-retrieval): nhỏ và ổn định thì đưa hết, lớn và đổi nhanh thì truy xuất.
+  - [Full-context hay retrieval](06_prompt_context_engineering.md#full-context-hay-retrieval): nhỏ và ổn định thì đưa hết kèm cache, lớn và đổi nhanh thì truy xuất.
 - **Luyện:** [câu B13–B14](luyen_tap.md#b13-prompt-edge-case) · [lab offline 6–7](../lab_offline/README.md)
 
 ## 7. Security and Safety
@@ -233,6 +237,7 @@ Bài đầy đủ: [07_security_safety](07_security_safety.md)
 - **Prompt injection**
   - [Vì sao prompt không đủ](07_security_safety.md#2-vì-sao-injection-không-thể-sửa-hết-bằng-prompt): hãy hỏi "nếu bị lừa, nó làm được gì tệ nhất?".
   - [Bộ ba nguy hiểm](07_security_safety.md#bộ-ba-nguy-hiểm): dữ liệu nhạy cảm, nội dung lạ, kênh gửi ra ngoài. Gỡ một là cắt được đường.
+  - [Nội dung lạ đặt ở `tool_result`](07_security_safety.md#đặt-nội-dung-lạ-vào-tool_result): không nối vào `system`, kể cả khi đã bọc thẻ.
   - [Các lớp phòng thủ](07_security_safety.md#các-lớp-phòng-thủ): bớt tool, người duyệt và allowlist host là tất định.
 - **Guardrail**
   - [Thứ tự từ mạnh tới yếu](07_security_safety.md#3-guardrail-tất-định): gỡ khả năng → quyền hẹp → sandbox → deny hoặc hook → người duyệt.

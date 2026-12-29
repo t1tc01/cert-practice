@@ -66,6 +66,22 @@ Bốn ô kết quả khi phân loại "có gian lận hay không":
 
 Tổng tăng nhưng khiếu nại hỏng nặng.
 
+### Cải thiện một nhóm mà không làm hỏng nhóm khác
+Prompt viết chín tháng trước, nay câu hỏi về hỗ trợ người khuyết tật nhiều hẳn lên và bị trả lời yếu. Các nhóm khác vẫn tốt.
+
+1. **Cập nhật bộ eval** cho khớp với câu hỏi thật hiện nay: thêm ca của nhóm yếu, giữ nguyên ca của nhóm đang tốt.
+2. **Tinh chỉnh** prompt cho nhóm yếu, không viết lại từ đầu.
+3. **Chạy lại mọi nhóm**, không chỉ nhóm vừa sửa.
+4. Chưa đạt thì lặp lại. Đạt rồi thì chạy trên bộ held-out trước khi phát hành.
+
+| Lựa chọn sai hay gặp | Vì sao sai |
+|---|---|
+| Thêm một câu nhắc tới nhóm đó rồi phát hành | Có nhắc tới không chứng minh là đã làm tốt |
+| Viết lại prompt riêng cho nhóm yếu | Hy sinh nhóm đang tốt |
+| Chỉ xem phản hồi của nhóm vừa sửa | Nhóm khác hỏng mà không ai biết |
+
+Nguồn: [Define success criteria and build evaluations](https://platform.claude.com/docs/en/test-and-evaluate/develop-tests): sơ đồ đầu trang (test → tinh chỉnh → held-out → phát hành) và mục "Eval design principles" (bộ eval phản ánh phân bố công việc thật). Bước chạy lại **mọi nhóm** là suy ra từ đó, trang này không viết thành quy tắc riêng.
+
 ## 5. Chọn cách chấm
 
 Từ rẻ và chắc nhất trở đi:

@@ -107,6 +107,8 @@ prompt = f"<document>\n{escape(untrusted)}\n</document>"
 
 Escape ngăn việc phá cấu trúc, **không** ngăn được injection viết bằng lời. Vẫn cần các lớp ở [mảng 7](07_security_safety.md).
 
+Nội dung lấy từ web, email hay đối tác thì nên đi qua `tool_result` thay vì nằm trong prompt: xem [mảng 7](07_security_safety.md#đặt-nội-dung-lạ-vào-tool_result).
+
 ## 4. Structured output và parse phòng thủ
 
 **Schema** mô tả hình dạng dữ liệu: có trường nào, kiểu gì, bắt buộc hay không. **Structured outputs** khiến API ràng buộc output theo schema.
@@ -123,6 +125,32 @@ kiểm tra stop_reason → parse → validate schema → validate nghiệp vụ 
 ```
 
 **Validate nghiệp vụ** là các luật schema không nói được: tổng các dòng bằng tổng hoá đơn, mã khách tồn tại trong database.
+
+### Đúng schema, giống nhau, và đúng sự thật là ba chuyện khác nhau
+Trợ lý vận hành trả về `{"service": "paymnt-api", "rate_limit": 5}`: khớp schema, nhưng tên dịch vụ sai và giới hạn quá thấp.
+
+| Bằng chứng | Cho biết | Không cho biết |
+|---|---|---|
+| Khớp schema | Đủ trường, đúng kiểu | Giá trị có đúng không |
+| Ba lần chạy ra giống nhau | Model ổn định. **Khác nhau** mới là dấu hiệu đáng ngờ | Giá trị có đúng không: cả ba có thể sai cùng một kiểu |
+| Model tự chấm "chắc chắn 9/10" | Gần như không gì cả | Giá trị có đúng không |
+| Đối chiếu với danh mục dịch vụ, database, luật nghiệp vụ | Giá trị có hợp lệ không | Có nên làm không, nếu hậu quả lớn |
+
+Trước khi áp dụng một thay đổi lên production: `stop_reason` là `end_turn` → đối chiếu với hệ thống thật → **người duyệt** khi vượt ngưỡng rủi ro.
+
+Nguồn: [Structured outputs, mục "Considerations"](https://platform.claude.com/docs/en/build-with-claude/structured-outputs#considerations) (kiểm tra `stop_reason`, có ràng buộc API không ép) · [Reduce hallucinations, mục "Advanced techniques"](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations#advanced-techniques) (chạy nhiều lần, **khác nhau** có thể là bịa). Ý "giống nhau chưa chứng minh là đúng" và dòng tự chấm điểm là suy luận, tài liệu không viết thẳng.
+
+### Nền tảng không có structured outputs: viết prompt thế nào
+Có `output_config.format` thì dùng nó. Không có thì prompt phải nói đủ **từng thứ parser sẽ từ chối**:
+
+| Parser từ chối | Câu cần có trong system prompt |
+|---|---|
+| Thiếu trường, sai kiểu | Schema ghi rõ trường bắt buộc và kiểu giá trị |
+| Lời dẫn, hàng rào ```` ```json ```` | "Chỉ trả về một object JSON khớp schema, không có gì khác" |
+
+Thêm một hai ví dụ output đúng. "Hãy trả JSON hợp lệ" là chưa đủ: `{"can_nang": "nặng"}` hợp lệ về cú pháp nhưng sai kiểu. Prefill dấu `{` không dùng được từ Claude 4.6. Prompt chỉ làm model đúng **thường xuyên hơn**, nên vẫn cần các bước ở mục dưới.
+
+Nguồn: [Increase output consistency](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/increase-consistency), mục "Specify the output format you want" và "Constrain with examples".
 
 ### Khi buộc phải parse văn bản tự do
 1. Trích khối JSON (bỏ phần chữ và hàng rào ```` ```json ````).
@@ -161,6 +189,26 @@ Báo cáo tháng sẽ có doanh thu 0đ mà không ai biết. Lỗi phải ồn 
 | Rủi ro | Nhiễu khi quá dài | Tìm sai đoạn thì trả lời sai |
 
 RAG trả lời sai thì kiểm tra **đoạn truy xuất được** trước: nếu đoạn đúng không có trong đó, đây là lỗi retrieval, không phải lỗi prompt.
+
+**Quy tắc ở chương 2, ngoại lệ ở chương 7.** Retrieval tìm được đoạn quy tắc mà bỏ sót đoạn ngoại lệ, nên câu trả lời thiếu. Với một cuốn sổ tay vài chục trang, sửa mỗi năm một lần:
+
+| Cách sửa | Kết quả |
+|---|---|
+| **Gửi cả sổ tay** trong khối `document` có `cache_control` và citations | Quy tắc và ngoại lệ luôn có mặt cùng nhau |
+| Lấy nhiều chunk hơn | Dễ trúng hơn, vẫn có thể sót |
+| Chunk nhỏ hơn, chồng lên nhau | Chỉ giúp hai đoạn **nằm cạnh nhau**, không giúp hai chương xa nhau |
+| Model mạnh hơn | Không thể biết ngoại lệ chưa từng được đưa vào |
+
+```python
+{"type": "document",
+ "source": {"type": "text", "media_type": "text/plain", "data": SO_TAY},
+ "citations": {"enabled": True},
+ "cache_control": {"type": "ephemeral"}}      # đặt trên khối document
+```
+
+Mốc tham khảo của Anthropic: kho tài liệu dưới khoảng **200.000 token** (chừng 500 trang) thì có thể đưa hết vào prompt, không cần RAG. Mốc này viết từ tháng 9/2024. Kho lớn hơn thì mới tối ưu retrieval.
+
+Nguồn: [Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval), mục "A note on simply using a longer prompt" · [Citations, mục "Using prompt caching with citations"](https://platform.claude.com/docs/en/build-with-claude/citations#using-prompt-caching-with-citations)
 
 ## Tự kiểm tra
 1. Structured outputs trả về `{"total": 500000}` nhưng hoá đơn ghi 5.000.000. Schema có hỏng không?
