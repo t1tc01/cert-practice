@@ -44,6 +44,29 @@ Việc còn mở: ...
 
 **Không xử lý nguyên nhân:** cửa sổ lớn hơn (vẫn đầy rác), nhắc lại chỉ dẫn mỗi lượt (thêm rác), khởi động lại tay không (mất quyết định).
 
+**Cần giữ nguồn thì ghi ra trước, xoá sau.** Agent đọc hàng trăm trang và mỗi con số phải kèm tên tài liệu: cho nó lưu "con số + tên tài liệu" vào file ghi chú, rồi mới xoá kết quả tool cũ. Tóm tắt lịch sử thành vài dòng kết luận sẽ làm mất đúng phần tên tài liệu.
+
+**Cửa sổ 1 triệu token không phải lý do để gửi hết mọi thứ.** Càng nhiều chữ, model càng dễ bỏ sót. Chỉ đưa phần liên quan tới câu hỏi.
+
+### Xoá output tool cũ bằng API
+
+Không cần tự viết code xoá: context editing (beta) làm việc này ở phía server.
+
+```python
+response = client.beta.messages.create(
+    model=MODEL, max_tokens=4000, tools=TOOLS, messages=messages,
+    betas=["context-management-2025-06-27"],
+    context_management={"edits": [{
+        "type": "clear_tool_uses_20250919",
+        "trigger": {"type": "input_tokens", "value": 100_000},      # quá mức này mới xoá
+        "keep": {"type": "tool_uses", "value": 5},                  # giữ 5 lần gọi gần nhất
+        "clear_at_least": {"type": "input_tokens", "value": 20_000},
+    }]},
+)
+```
+
+Kết quả bị xoá được thay bằng một dòng báo "đã xoá", nên Claude biết mà gọi lại tool khi cần. **Vì sao có `clear_at_least`?** Mỗi lần xoá là làm mất cache từ chỗ đó. Xoá lắt nhắt 500 token mỗi lượt thì tiền ghi lại cache lớn hơn phần tiết kiệm.
+
 ## 3. Viết prompt
 
 ### Cấu trúc

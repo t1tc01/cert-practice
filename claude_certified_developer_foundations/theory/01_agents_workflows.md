@@ -37,12 +37,47 @@ Có thể lai: workflow bên ngoài, một bước bên trong là agent nhỏ b�
 | **Orchestrator-workers** | Một LLM chia việc động cho các worker | Sửa code ở nhiều file chưa biết trước |
 | **Evaluator-optimizer** | Một bên sinh, một bên chấm, lặp có giới hạn | Dịch rồi soát lại |
 
+**Routing còn để tiết kiệm.** Nếu 70% ticket là câu hỏi đơn giản có quy tắc rõ, bước phân loại chuyển chúng sang model rẻ, phần còn lại sang model mạnh. Ba mẫu kia không làm được việc này: nối chuỗi và song song vẫn chạy mọi bước cho mọi ticket, còn orchestrator lại thêm một model lớn vào mỗi lần.
+
 ## 3. Chọn runtime
 
 | Ràng buộc trong đề | Chọn |
 |---|---|
 | Thiếu người làm hạ tầng; phải cô lập code không tin cậy; phiên chạy dài | **Managed** (Claude Managed Agents: Anthropic chạy vòng lặp và sandbox) |
 | Dữ liệu không được rời mạng; tool nội bộ tuỳ biến; cần kiểm soát từng vòng | **Tự host** |
+
+### Claude Managed Agents: năm điều hay bị hỏi
+
+| Điều | Chi tiết |
+|---|---|
+| Ai chạy vòng lặp | Mặc định là Anthropic. Bạn tạo agent, mở session rồi gửi và nhận **event** |
+| Lịch sử nằm ở đâu | Phía server. Session dừng rồi chạy tiếp được, và lịch sử còn đó tới khi bạn xoá |
+| Sandbox nằm ở đâu | Cloud của Anthropic, **hoặc self-hosted** trên máy chủ của bạn |
+| Bộ nhớ dài hạn | **Memory store** gắn vào session như một thư mục (`/mnt/memory/...`). Agent mở file khi cần, nội dung không được nạp sẵn vào context |
+| Trạng thái | Beta, header `managed-agents-2026-04-01` (SDK tự gửi) |
+
+- **"Lệnh phải chạy trên máy của chúng tôi" chưa đủ để tự viết vòng lặp.** Sandbox self-hosted đã đáp ứng. Nhưng nó chỉ chuyển nơi chạy lệnh, lịch sử vẫn ở phía Anthropic. Quy định cấm lưu hội thoại bên ngoài thì dùng Agent SDK, tự viết vòng lặp, hoặc bản tự host **cả dịch vụ** Managed Agents.
+- **Mất kết nối thì luồng mới không phát lại event cũ.** Mở luồng mới, liệt kê lịch sử event, rồi bỏ qua event đã thấy theo `id`:
+
+```python
+da_thay = set()                                  # giữ qua mọi lần nối lại
+
+def xu_ly_mot_lan(ev):
+    if ev.id not in da_thay:
+        da_thay.add(ev.id)
+        xu_ly(ev)
+
+def ket_noi(session_id):                         # gọi lại hàm này sau mỗi lần rớt mạng
+    with client.beta.sessions.events.stream(session_id) as luong:     # 1. mở trước để khỏi hụt
+        for ev in client.beta.sessions.events.list(session_id):       # 2. bù phần đã lỡ
+            xu_ly_mot_lan(ev)
+        for ev in luong:                                              # 3. nghe tiếp
+            xu_ly_mot_lan(ev)
+```
+
+- **Agent đọc nội dung lạ thì gắn memory store ở chế độ `read_only`.** Nếu không, một trang web độc có thể ghi chỉ dẫn vào bộ nhớ, và mọi session sau sẽ tin nó.
+
+### Khi tự host
 
 Khi tự host có ba mức, từ ít tới nhiều thứ có sẵn:
 

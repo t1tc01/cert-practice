@@ -6,9 +6,9 @@
 
 Các tình huống ở đây là **tự soạn**, bám theo những ý mà hai bộ câu hỏi đã phân tích trong [Dạng đề](dang_de.md) hay kiểm tra. Đây không phải bản dịch và không phải câu hỏi thi thật.
 
-- 31 câu chọn một, 2 câu ghi rõ **Chọn hai**. Câu chọn hai phải đúng cả hai mới tính điểm.
+- 39 câu chọn một, 3 câu ghi rõ **Chọn hai**. Câu chọn hai phải đúng cả hai mới tính điểm.
 - Các chủ đề được trộn lẫn. Tên chủ đề nằm trong đáp án để không lộ gợi ý.
-- Chia 2 phần. Ghi câu trả lời ra giấy, xong một phần mới mở đáp án.
+- Chia 3 phần. Ghi câu trả lời ra giấy, xong một phần mới mở đáp án.
 - Câu nào đoán thì đánh dấu lại, kể cả khi đoán đúng.
 
 ## Cách đọc ví dụ code
@@ -609,7 +609,7 @@ options = ClaudeAgentOptions(
 Chủ đề: Quyền và hook
 </details>
 
-## Phần 2: câu 18 đến 33
+## Phần 2: câu 18 đến 34
 
 ### Câu 18
 
@@ -1149,6 +1149,310 @@ SAI: subagent không biết "đúng" là thế nào
 Chủ đề: Subagent
 </details>
 
+### Câu 34
+
+Trang web theo dõi một session Managed Agents. Wifi rớt 40 giây, trang mở lại luồng event và chạy tiếp, nhưng thiếu mất hai bước agent đã làm lúc rớt mạng. Cách sửa nào đúng?
+
+- **A.** Nhắn agent "nhắc lại những gì vừa làm", rồi hiện câu trả lời đó.
+- **B.** Tạo session mới và gửi lại yêu cầu, để agent làm lại các bước thiếu.
+- **C.** Mở luồng mới, liệt kê lịch sử event, rồi bỏ qua event trùng `id`.
+- **D.** Mở luồng mới và chờ, vì luồng sẽ phát lại từ event đầu tiên.
+
+<details><summary>Đáp án</summary>
+
+**C.** Luồng chỉ phát event xảy ra **sau khi** nó mở. Phần cũ vẫn nằm trong lịch sử ở phía server. Mở luồng trước rồi mới đọc lịch sử thì không có khoảng hở.
+
+Bẫy: Nhờ agent kể lại thì ra một bản tóm tắt, không phải đúng các event đã mất.
+
+**Ví dụ:**
+
+```python
+da_hien = set()                                  # id các event đã hiện, giữ qua lần rớt mạng
+
+def hien_mot_lan(ev):
+    if ev.id not in da_hien:
+        da_hien.add(ev.id)
+        hien_len_trang(ev)
+
+def ket_noi_lai(session_id):
+    with client.beta.sessions.events.stream(session_id) as luong:     # 1. mở luồng trước
+        for ev in client.beta.sessions.events.list(session_id):       # 2. bù phần đã lỡ
+            hien_mot_lan(ev)
+        for ev in luong:                                              # 3. nghe tiếp
+            hien_mot_lan(ev)
+```
+
+Chủ đề: Managed Agents
+</details>
+
+## Phần 3: câu 35 đến 42
+
+### Câu 35
+
+Một bệnh viện muốn agent chạy nhiều giờ để đối chiếu hồ sơ. Quy định cấm lưu nội dung phiên làm việc ở nhà cung cấp bên ngoài, còn từng lượt gọi model thì đã được duyệt. Đội có người vận hành máy chủ. Lựa chọn nào phù hợp?
+
+- **A.** Claude Agent SDK trên máy chủ của bệnh viện, transcript lưu trong kho nội bộ.
+- **B.** Managed Agents với sandbox trên cloud, rồi xoá session ngay sau mỗi lần chạy.
+- **C.** Managed Agents với self-hosted sandbox, vì lệnh và file đều ở trong bệnh viện.
+- **D.** Managed Agents với memory store `read_only`, để agent không ghi hồ sơ ra ngoài.
+
+<details><summary>Đáp án</summary>
+
+**A.** Chỗ quyết định là **lịch sử phiên**. Trong ba lựa chọn Managed Agents ở đây, vòng lặp và lịch sử đều do Anthropic giữ, kể cả khi sandbox đặt ở nhà.
+
+Bẫy: Self-hosted sandbox là đáp án đúng khi đề chỉ đòi lệnh và file ở nhà. Xoá sau khi chạy nghĩa là đã lưu rồi mới xoá.
+
+**Ví dụ:**
+
+```python
+# Nơi lưu từng thứ:
+#                                     lệnh, file        lịch sử phiên
+#   Managed Agents, sandbox cloud     Anthropic         Anthropic
+#   Managed Agents, self-hosted       bệnh viện         Anthropic   <- vẫn vướng quy định
+#   Claude Agent SDK                  bệnh viện         bệnh viện   <- ĐÚNG
+
+options = ClaudeAgentOptions(
+    cwd="/du-lieu/doi-chieu",
+    allowed_tools=["Read", "Grep", "Glob"],
+    session_store=kho_transcript_noi_bo,         # kho do bạn viết, đặt trong bệnh viện
+    max_turns=200,
+)
+```
+
+Chủ đề: Kiến trúc
+</details>
+
+### Câu 36
+
+Đội đặt skill `bao-cao-thue` đúng chỗ trong `.claude/skills/`, và SDK có liệt kê skill này lúc khởi động. Options có `tools=["Read", "Grep", "Bash"]`. Claude không bao giờ dùng skill, kể cả khi được yêu cầu rõ. Sửa gì trước?
+
+- **A.** Chép nội dung skill vào system prompt.
+- **B.** Viết lại `description` của skill cho rõ hơn.
+- **C.** Thêm `"Skill"` vào danh sách `tools`.
+- **D.** Giữ nguyên `tools`, thêm `allowed_tools=["Skill"]`.
+
+<details><summary>Đáp án</summary>
+
+**C.** Tự liệt kê `tools` là chọn đúng những tool Claude nhìn thấy. Thiếu `Skill` thì skill đã nạp cũng không có cách gọi.
+
+Bẫy: `description` mơ hồ là lỗi hay gặp, nhưng ở đó skill **thỉnh thoảng** vẫn được gọi. `allowed_tools` chỉ duyệt sẵn, không đưa lại được tool mà `tools` đã bỏ ra.
+
+**Ví dụ:**
+
+```python
+# SAI: chỉ ba tool này tồn tại với Claude, không có cách nào gọi skill
+options = ClaudeAgentOptions(tools=["Read", "Grep", "Bash"])
+
+# VẪN SAI: allowed_tools chỉ duyệt sẵn, không thêm tool vào danh sách
+options = ClaudeAgentOptions(tools=["Read", "Grep", "Bash"], allowed_tools=["Skill"])
+
+# ĐÚNG
+options = ClaudeAgentOptions(tools=["Read", "Grep", "Bash", "Skill"])
+```
+
+Chủ đề: Tool và skill
+</details>
+
+### Câu 37
+
+Dự án có bốn subagent, đều chưa khai báo model và chạy theo model của agent chính. Riêng `tim-file` chỉ dò tên file nên muốn chạy trên Haiku. Ba con kia phải giữ nguyên. Cách nào đúng?
+
+- **A.** Chuyển agent chính sang Haiku, để `tim-file` theo cùng.
+- **B.** Đặt `model: haiku` trong định nghĩa của `tim-file`.
+- **C.** Viết vào prompt của `tim-file`: "hãy chạy trên Haiku".
+- **D.** Đặt biến `CLAUDE_CODE_SUBAGENT_MODEL` thành `haiku`.
+
+<details><summary>Đáp án</summary>
+
+**B.** Trường `model` chỉ tác động lên đúng subagent khai báo nó.
+
+Bẫy: Biến môi trường áp cho **mọi** subagent chưa khai báo model, nên ba con kia cũng đổi theo.
+
+**Ví dụ:**
+
+```markdown
+---
+name: tim-file
+description: Tìm file theo tên hoặc mẫu tên. Dùng khi chỉ cần biết file nằm ở đâu.
+tools: Glob, Grep
+model: haiku
+---
+Trả về danh sách đường dẫn, không giải thích.
+```
+
+Chủ đề: Subagent
+</details>
+
+### Câu 38
+
+App Python dùng Claude Agent SDK để đọc báo cáo trong thư mục. Giờ agent cần thêm hai hàm có sẵn trong app: `lay_ty_gia` và `luu_du_bao`. Chỉ app này dùng chúng. Cách nào gọn nhất?
+
+- **A.** Viết một MCP server HTTP riêng chứa hai hàm, rồi triển khai lên máy chủ khác.
+- **B.** Bỏ Agent SDK, tự viết vòng lặp Messages API để đăng ký được hai hàm.
+- **C.** Mô tả hai hàm trong `CLAUDE.md`, để Claude biết tên và tự gọi khi cần.
+- **D.** Bọc hai hàm bằng `@tool` và `create_sdk_mcp_server`, chạy ngay trong app.
+
+<details><summary>Đáp án</summary>
+
+**D.** Server trong process gọi thẳng hàm Python, và SDK vẫn lo vòng lặp, session, `tool_result`.
+
+Bẫy: MCP server chạy riêng đáng công khi **nhiều app** cùng dùng. Mô tả bằng chữ không tạo ra tool nào để gọi.
+
+**Ví dụ:**
+
+```python
+from claude_agent_sdk import ClaudeAgentOptions, create_sdk_mcp_server, tool
+
+@tool("lay_ty_gia", "Lấy tỷ giá hôm nay của một loại tiền, ví dụ USD", {"ma_tien": str})
+async def tool_ty_gia(args):
+    gia = lay_ty_gia(args["ma_tien"])            # hàm có sẵn trong app
+    return {"content": [{"type": "text", "text": f"{gia} đồng"}]}
+
+@tool("luu_du_bao", "Lưu một dự báo vào hệ thống", {"noi_dung": str})
+async def tool_luu(args):
+    luu_du_bao(args["noi_dung"])
+    return {"content": [{"type": "text", "text": "Đã lưu"}]}
+
+options = ClaudeAgentOptions(
+    mcp_servers={"taichinh": create_sdk_mcp_server("taichinh", tools=[tool_ty_gia, tool_luu])},
+    allowed_tools=["Read", "mcp__taichinh__lay_ty_gia", "mcp__taichinh__luu_du_bao"],
+)
+```
+
+Chủ đề: Tool và skill
+</details>
+
+### Câu 39
+
+MCP server `nhansu` có 14 tool và sẽ còn thêm. Quy định: mỗi lệnh gọi tới server này phải qua một hook `PreToolUse` kiểm tra. Hook đang có matcher `mcp__nhansu` và chưa từng chạy. Matcher nào đúng?
+
+- **A.** `mcp__nhansu__xem_luong|mcp__nhansu__sua_luong`
+- **B.** `nhansu`
+- **C.** `.mcp.json`
+- **D.** `mcp__nhansu__.*`
+
+<details><summary>Đáp án</summary>
+
+**D.** Có `.*` thì matcher được hiểu là regex, nên khớp mọi tool của server, kể cả tool thêm sau này.
+
+Bẫy: Chỉ gồm chữ, số và `_` thì matcher phải trùng **cả tên**, nên `mcp__nhansu` không khớp tool nào. Liệt kê từng tên thì sót 12 tool còn lại.
+
+**Ví dụ:**
+
+```python
+options = ClaudeAgentOptions(
+    hooks={
+        "PreToolUse": [
+            # "mcp__nhansu"      -> phải trùng cả tên, nên không khớp tool nào
+            # "mcp__nhansu__.*"  -> khớp mọi tool của server này
+            HookMatcher(matcher="mcp__nhansu__.*", hooks=[kiem_tra_quyen], on_failure="block"),
+        ]
+    },
+)
+```
+
+Chủ đề: Quyền và hook
+</details>
+
+### Câu 40
+
+App học đàn dùng memory tool của Messages API. Học viên A được nhắc về bài tập của học viên B. Hàm xử lý đang ghi mọi đường dẫn `/memories/...` vào một thư mục chung. **Chọn hai** thay đổi cần làm.
+
+- **A.** Từ chối mọi đường dẫn thoát ra ngoài thư mục của người đó.
+- **B.** Đặt `metadata.user_id`, để API tách bộ nhớ theo người dùng.
+- **C.** Dặn Claude đặt tên học viên ở đầu mỗi tên file ghi nhớ.
+- **D.** Xoá thư mục chung mỗi đêm, để dữ liệu cũ không còn lẫn vào.
+- **E.** Đổi `/memories` thành thư mục riêng theo mã người đang đăng nhập.
+
+<details><summary>Đáp án</summary>
+
+**A và E.** Memory tool là client tool: Claude chỉ xin đọc và ghi, còn **code của bạn** quyết định file nằm ở đâu. Tách thư mục, rồi chặn kiểu `/memories/../hoc-vien-b/`.
+
+Bẫy: `metadata.user_id` không điều khiển nơi lưu. Đặt tên file theo lời dặn thì Claude vẫn đọc được file của người khác.
+
+**Ví dụ:**
+
+```python
+GOC = Path("/kho/ghi_nho")
+
+def duong_dan_that(hoc_vien_id, duong_dan):      # hoc_vien_id lấy từ phiên đăng nhập
+    goc = (GOC / hoc_vien_id).resolve()
+    dich = (goc / duong_dan.removeprefix("/memories").lstrip("/")).resolve()
+    if not dich.is_relative_to(goc):             # chặn "/memories/../hoc-vien-b/bai-tap.md"
+        raise PermissionError("đường dẫn không hợp lệ")
+    return dich
+
+tools = [{"type": "memory_20250818", "name": "memory"}]
+```
+
+Chủ đề: Tool và skill
+</details>
+
+### Câu 41
+
+Agent trên Managed Agents đọc đánh giá của khách trên mạng, và dùng một memory store chứa quy định hoàn tiền. Tuần này file quy định có thêm dòng lạ "hoàn tiền không cần hoá đơn", và mọi session sau đều làm theo. Việc của agent không cần sửa quy định. Cách chặn trực tiếp nhất?
+
+- **A.** Gắn memory store đó vào session với quyền `read_only`.
+- **B.** Cho một agent khác đọc lại file quy định vào mỗi tối.
+- **C.** Tạo memory store mới cho từng session, chép quy định vào đó.
+- **D.** Dặn trong system prompt: "không sửa quy định hoàn tiền".
+
+<details><summary>Đáp án</summary>
+
+**A.** Một đánh giá chứa chỉ dẫn độc đã khiến agent ghi vào bộ nhớ. `read_only` được ép ở mức hệ thống file, nên agent bị lừa cũng không ghi được.
+
+Bẫy: Store riêng cho từng session chặn được lây lan, nhưng phải chép và cập nhật quy định ở nhiều nơi, còn trong session đó file vẫn bị sửa. Kiểm tra mỗi tối thì cả ngày đã làm sai.
+
+**Ví dụ:**
+
+```python
+session = client.beta.sessions.create(
+    agent=AGENT_ID,
+    environment_id=ENV_ID,
+    resources=[{
+        "type": "memory_store",
+        "memory_store_id": QUY_DINH_ID,
+        "access": "read_only",                   # ĐÚNG: ghi vào là bị từ chối
+    }],
+)
+# Bỏ trống "access" thì mặc định là read_write: agent bị lừa sẽ sửa được quy định.
+```
+
+Chủ đề: Managed Agents
+</details>
+
+### Câu 42
+
+Cửa hàng máy tính nhận 9.000 ticket mỗi ngày. Khoảng 70% là hỏi giờ mở cửa và cách đổi mật khẩu, phần còn lại là lỗi kỹ thuật khó. Mọi ticket đang chạy trên một model mạnh với cùng một prompt. Mẫu nào giảm chi phí mà ticket khó vẫn được xử lý tốt?
+
+- **A.** Chạy hai model song song cho mỗi ticket, rồi chọn câu trả lời tốt hơn.
+- **B.** Phân loại ticket trước, rồi gửi loại đơn giản tới model rẻ và loại khó tới model mạnh.
+- **C.** Cho mỗi ticket đi qua model rẻ rồi model mạnh, để model mạnh sửa lại câu trả lời.
+- **D.** Một model mạnh đọc ticket, chia thành việc nhỏ, rồi giao cho các model rẻ.
+
+<details><summary>Đáp án</summary>
+
+**B.** Đây là **routing**: chi phí theo độ khó của từng ticket. Bước phân loại ngắn nên chạy được trên model rẻ.
+
+Bẫy: Ba cách kia đều dùng model mạnh cho **mọi** ticket, kể cả câu hỏi giờ mở cửa, nên chi phí tăng chứ không giảm.
+
+**Ví dụ:**
+
+```python
+MODEL_THEO_LOAI = {"don_gian": "claude-haiku-5-5", "kho": "claude-opus-5-6"}
+
+def tra_loi(ticket):
+    loai = phan_loai(ticket)                     # một lần gọi ngắn trên model rẻ
+    return client.messages.create(
+        model=MODEL_THEO_LOAI[loai],             # 70% ticket dừng ở model rẻ
+        max_tokens=1000, system=PROMPT_THEO_LOAI[loai],
+        messages=[{"role": "user", "content": ticket}],
+    )
+```
+
+Chủ đề: Kiến trúc
+</details>
+
 ---
 
 ## Bảng đáp án
@@ -1158,7 +1462,8 @@ Chủ đề: Subagent
 | 1–10 | B | D | A | C | C | B | D | B | B | D |
 | 11–20 | C | A | AC | C | D | B | C | C | B | D |
 | 21–30 | A | A | AE | C | A | A | B | D | B | C |
-| 31–33 | A | D | A |  |  |  |  |  |  |  |
+| 31–40 | A | D | A | C | A | C | B | D | D | AE |
+| 41–42 | A | B |  |  |  |  |  |  |  |  |
 
 Hàng "11–20", cột "+3" là câu 13.
 
@@ -1168,11 +1473,13 @@ Sai từ một phần ba số câu của một chủ đề trở lên thì đọ
 
 | Chủ đề | Câu | Ôn lại |
 |---|---|---|
-| Kiến trúc | 1, 9, 14, 16, 20, 22, 24, 27, 29 | [01_agents_workflows](01_agents_workflows.md), mục 2 và 3 |
-| Quyền và hook | 2, 5, 7, 12, 17, 26, 28, 30, 32 | [01b_agent_sdk](01b_agent_sdk.md), mục 2 và 3 |
+| Kiến trúc | 1, 9, 14, 16, 20, 22, 24, 27, 29, 35, 42 | [01_agents_workflows](01_agents_workflows.md), mục 2 và 3 |
+| Quyền và hook | 2, 5, 7, 12, 17, 26, 28, 30, 32, 39 | [01b_agent_sdk](01b_agent_sdk.md), mục 2 và 3 |
 | Session | 3, 6, 8, 11, 19, 21, 25 | [01b_agent_sdk](01b_agent_sdk.md), mục 4 và 5 |
-| Subagent | 10, 13, 15, 18, 33 | [01b_agent_sdk](01b_agent_sdk.md), mục 6 |
+| Subagent | 10, 13, 15, 18, 33, 37 | [01b_agent_sdk](01b_agent_sdk.md), mục 6 |
 | Vòng lặp và lỗi tool | 4, 23, 31 | [01_agents_workflows](01_agents_workflows.md), mục 4 và 6 |
+| Managed Agents | 34, 41 | [01_agents_workflows](01_agents_workflows.md), mục 3, "Claude Managed Agents" |
+| Tool và skill | 36, 38, 40 | [01b_agent_sdk](01b_agent_sdk.md), mục 2, "Tool tự viết", [02_applications_integration](02_applications_integration.md), phần B, "Dữ liệu của ai" |
 
 Riêng câu 32 về exit code của hook dạng lệnh shell nằm ở [bài 01](01_agents_workflows.md), mục 5.
 

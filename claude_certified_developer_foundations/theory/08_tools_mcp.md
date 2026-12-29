@@ -51,6 +51,7 @@ Model chọn tool **chỉ** dựa vào tên, mô tả và schema. Gọi sai tool
 |---|---|
 | Hai tool na ná nhau (`search`, `find_orders`) | Gộp lại hoặc ghi rõ ranh giới |
 | 60 tool cùng lúc | Chỉ nạp tool cho tác vụ, hoặc dùng tool search |
+| Nhiều tool nhỏ trên cùng một đối tượng (`tao_ve`, `sua_ve`, `huy_ve`...) | Gộp thành một tool `ve` có tham số `action` kiểu `enum` |
 | Tham số tự do cho giá trị hữu hạn | Dùng `enum` |
 
 ### Định hình kết quả
@@ -59,6 +60,8 @@ Trả về **kết quả nhỏ nhất có thể hành động được**: đúng
 ```json
 {"orders": [{"id": "DH-004213", "status": "đang giao"}], "shown": 20, "total": 312, "next_page": 2}
 ```
+
+**Trả luôn mã mà bước sau cần.** Tool tìm khách chỉ trả "Nguyễn An, quận 3" thì model sẽ **tự bịa** mã khách cho tool tạo phiếu. Trả `{"ma_khach": "KH-5521", "ten": "Nguyễn An"}` là hết lỗi, không cần dặn "đừng bịa mã".
 
 ### Lỗi có thể hành động
 ```python
@@ -112,6 +115,34 @@ print("đang chạy", file=sys.stderr)
 }
 ```
 Đặt trong `.mcp.json` và commit, để đồng đội và CI cùng có. Token là tham chiếu tới biến môi trường, không ghi giá trị thật.
+
+### MCP connector: gọi MCP server thẳng từ Messages API
+
+Không phải viết MCP client: khai báo server trong request, Anthropic kết nối hộ (beta).
+
+```python
+response = client.beta.messages.create(
+    model=MODEL, max_tokens=2000, messages=messages,
+    betas=["mcp-client-2025-11-20"],
+    mcp_servers=[{
+        "type": "url", "name": "lich", "url": "https://mcp.example.com/lich",
+        "authorization_token": token_cua_nguoi_dung,        # app của bạn tự lấy qua OAuth
+    }],
+    tools=[{
+        "type": "mcp_toolset", "mcp_server_name": "lich",
+        "default_config": {"enabled": False},               # tắt hết...
+        "configs": {"tim_lich": {"enabled": True}},         # ...rồi mở đúng tool cần
+    }],
+)
+```
+
+- Server phải vào được qua **HTTPS từ internet**. Server stdio hoặc nằm trong mạng nội bộ thì không dùng được cách này.
+- Chỉ hỗ trợ **tools**, không có resources và prompts.
+- Mỗi server trong `mcp_servers` cần đúng một `mcp_toolset` trỏ tới nó.
+
+### Quyền kiểm tra ở server
+
+MCP server phải tự kiểm tra **người đang đăng nhập** được làm gì, dựa trên token của phiên. Tham số `user_id` do model điền thì không đáng tin. Ẩn tool ở phía client cũng chưa đủ, vì client khác vẫn gọi được.
 
 ### Hai loại lỗi
 | Loại | Khi nào | Dạng |

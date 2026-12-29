@@ -34,6 +34,14 @@ Thực hành: [lab hook thật](../lab_agents_workflows/04_claude_code_hooks/REA
 - `@duong/dan` để import file khác. Import giúp gọn chứ **không** giảm token, vì nội dung vẫn được nạp cùng lúc.
 - Sau `/compact`, `CLAUDE.md` ở gốc dự án được đọc lại từ đĩa. Chỉ dẫn bạn chỉ nói trong chat thì có thể mất.
 
+**File cấp dưới không ghi đè file cấp trên.** Mọi `CLAUDE.md` và `CLAUDE.local.md` được **nối lại** với nhau. Hai câu trái nhau thì Claude có thể theo câu nào cũng được, nên phải xoá một câu, đừng thêm câu thứ ba "ưu tiên câu này".
+
+| Triệu chứng | Nguyên nhân | Sửa |
+|---|---|---|
+| Quy ước ở `api/CLAUDE.md` bị bỏ qua khi tạo file ở `web/` | File thư mục con chỉ nạp khi làm việc trong đó | Luật dùng cho cả repo thì đưa lên file gốc |
+| "Viết code sạch" không có tác dụng | Câu không kiểm tra được | "Hàm tối đa 40 dòng. Chạy `npm run lint` trước khi báo xong" |
+| Đã ghi "không sửa `migrations/`" mà vẫn bị sửa | `CLAUDE.md` chỉ là lời đề nghị | Hook `PreToolUse` hoặc deny rule |
+
 **Nên ghi:** lệnh build/test, quy ước, kiến trúc, điều dễ nhầm. **Không nên ghi:** quy trình dài chỉ thỉnh thoảng dùng (→ Skill), luật cho một loại file (→ rules file), điều bắt buộc mỗi lần (→ hook).
 
 ## 3. Settings và thứ tự ưu tiên
@@ -63,6 +71,34 @@ thấp nhất ~/.claude/settings.json       cá nhân, mọi dự án
 Dấu cách trước `*` có nghĩa: `Bash(git commit *)` không khớp `git commit-tree`, còn `Bash(git commit*)` thì có.
 
 **Giới hạn của deny rule:** `Read(./.env)` chặn tool đọc file và các lệnh Bash quen thuộc mà Claude Code nhận ra (`cat`, `head`...), nhưng không chặn được một script Python tự mở file. Cần chắc chắn thì thêm sandbox. Đây là lý do phải xếp lớp ([mảng 7](07_security_safety.md)).
+
+### Sửa settings mà không thấy đổi
+
+- File settings là **JSON chặt**: không có ghi chú `//`, không có dấu phẩy thừa. Sai cú pháp thì cả file đó không được dùng.
+- `/status` cho biết những nguồn settings nào đang có hiệu lực. Đây là bước đầu tiên khi "luật của tôi không chạy".
+- Phần lớn khoá được nạp lại ngay khi lưu. `model` và `effortLevel` thì chỉ đọc **lúc mở phiên**: đang mở thì dùng `/model`, `/effort`.
+- Vì danh sách được **gộp**, thêm luật `deny` cho riêng CI chỉ cần một file nhỏ truyền qua `--settings`. Không phải chép lại cả file của dự án.
+- Hook dùng chung phải nằm trong `.claude/settings.json` **đã commit**. Để ở `settings.local.json` thì chỉ máy bạn có.
+
+### Chọn model cho phiên và cho cả đội
+
+Ưu tiên từ cao xuống: `/model` → `--model` → biến `ANTHROPIC_MODEL` → `model` trong settings.
+
+| Yêu cầu | Dùng |
+|---|---|
+| Đặt `model` trong settings mà vẫn chạy model khác | Tìm biến `ANTHROPIC_MODEL` trong shell |
+| Cả đội mở phiên bằng đúng một phiên bản | Ghi **ID đầy đủ** ở `model`. Alias như `opus` tự đổi theo thời gian. Người dùng vẫn đổi được bằng `/model` |
+| Chạy qua Bedrock | Ghim `ANTHROPIC_DEFAULT_OPUS_MODEL` và các biến tương tự bằng ID của Bedrock |
+| Công ty chỉ cho dùng vài model | `availableModels` **kèm** `enforceAvailableModels: true` trong managed settings. Thiếu khoá thứ hai thì mục Default vẫn có thể trỏ tới model bị cấm |
+
+### Chính sách cho cả công ty
+
+| | Managed `CLAUDE.md` | Managed settings |
+|---|---|---|
+| Bản chất | Chỉ dẫn | **Cưỡng chế** |
+| Ví dụ | "Viết commit bằng tiếng Anh" | Cấm đọc `.env`, giới hạn model |
+
+Managed settings có hai đường phát. **Server-managed** được tải từ Anthropic, hợp với phiên chạy trên cloud và máy không ai quản lý. **File đẩy qua MDM** được hệ điều hành bảo vệ nên chắc hơn trên laptop công ty, nhưng **không tới được phiên cloud**. Dùng cả hai loại máy thì cần cả hai đường, và phải ghi **đủ** chính sách ở mỗi nơi: mặc định hai nguồn không gộp, có server-managed thì phần lớn file MDM bị bỏ qua.
 
 ## 4. Permission mode
 
@@ -103,6 +139,21 @@ Trong script, kiểm tra trường `is_error` trước khi tin `result`.
 | Hook | Có |
 
 Hệ quả bảo mật: chạy `claude -p` trong repo lạ là chạy hook của repo đó. Đừng làm với code bạn chưa đọc.
+
+### Dừng một lần chạy
+
+`kill` gửi SIGTERM: Claude Code thoát với mã **143**, lượt đang làm bỏ dở và **không có kết quả**. Muốn kết thúc lượt cho gọn thì gửi SIGINT, hoặc gọi `interrupt()` của Agent SDK, trước khi dừng process.
+
+### GitHub Actions
+
+`/install-github-app` cài app, tạo secret và soạn sẵn một pull request chứa file workflow. **Merge pull request đó** thì workflow mới chạy. Hai cách chạy khác nhau ở đúng một input:
+
+| Trong workflow | Claude chạy khi |
+|---|---|
+| Có input `prompt` | Workflow kích hoạt, ví dụ mỗi pull request |
+| Không có `prompt` | Có người nhắc `@claude` trong bình luận |
+
+Key nằm trong **repository secret**, không ghi vào file YAML.
 
 ## 6. Quản lý phiên dài
 
@@ -159,6 +210,35 @@ disable-model-invocation: true
 
 Quy trình có tác dụng phụ (deploy, gửi thư) nên đặt `disable-model-invocation: true`.
 
+### Viết skill cho đúng
+
+Lúc mở phiên, Claude chỉ thấy **tên và mô tả**. Dùng tới mới đọc `SKILL.md`, cần nữa mới mở file đi kèm. Cách nạp dần này (*progressive disclosure*) sinh ra bốn lời khuyên:
+
+- **Skill không được gọi?** Sửa `description`: làm gì, **khi nào dùng**, kèm những từ người dùng hay nói. Sửa thân bài vô ích, vì Claude chưa đọc tới.
+- **`SKILL.md` dài?** Giữ dưới 500 dòng. Tách phần tra cứu sang file riêng và nói rõ khi nào mở file nào.
+- **Skill dùng tool MCP?** Viết tên đầy đủ `TenServer:ten_tool`. Trong hook và luật quyền thì vẫn là `mcp__server__tool`.
+- **Skill đọc rất nhiều?** `context: fork` cho nó chạy trong subagent, để phiên chính không bị đầy.
+
+Skill của người lạ có thể chứa lệnh độc. Đọc hết mọi file, gồm cả script, trước khi cài.
+
+### Plugin
+
+| Việc | Cách làm |
+|---|---|
+| Thử plugin đang viết | `claude --plugin-dir ./my-plugin`, sửa xong thì `/reload-plugins` |
+| Plugin cần plugin khác | Khai báo `dependencies`, ghim khoảng phiên bản. `~2.1.0` nhận 2.1.x, không nhận 2.2 |
+| Đồng đội vẫn chạy bản cũ | Marketplace bên thứ ba mặc định **không tự cập nhật**. Bật auto-update, hoặc chạy `claude plugin update <plugin>@<marketplace>` |
+| Plugin tốn bao nhiêu context | `claude plugin details <tên>`, dòng `Always-on` |
+| Dọn plugin thừa | Mục **Not used recently** trong tab Installed của `/plugin` |
+| Tắt plugin của dự án cho riêng mình | **Disable for me**: ghi `false` vào `.claude/settings.local.json`, đồng đội không bị ảnh hưởng |
+
+### Thói quen làm việc hiệu quả
+
+- **Nêu phạm vi và một ví dụ có sẵn:** "Thêm trang đổi mật khẩu, làm theo `pages/doi-email.tsx`, chưa đụng tới API".
+- **Tái cấu trúc code cũ:** viết test ghi lại hành vi hiện tại → `plan` → sửa từng bước nhỏ, mỗi bước chạy test rồi commit.
+- **GitHub:** cài CLI `gh` là đủ. Nó tốn ít context hơn một MCP server.
+- **Ngôn ngữ có kiểu, repo lớn:** plugin *code intelligence* cho Claude nhảy thẳng tới định nghĩa thay vì đọc nhiều file, và báo lỗi kiểu ngay sau khi sửa.
+
 ## 8. Bài tập thực hành
 Tạo một thư mục tạm ngoài repo này rồi thử:
 
@@ -178,5 +258,8 @@ Tạo một thư mục tạm ngoài repo này rồi thử:
 2. Deny thắng: deny luôn được xét trước allow, và managed nằm trên user.
 3. Plugin, phân phối qua marketplace, để cập nhật có phiên bản thay vì chép tay 20 lần.
 </details>
+
+## Nguồn
+Các mục bổ sung ở phần 2, 3, 5 và 7 đối chiếu với tài liệu chính thức ngày 29/12/2026: [Settings](https://code.claude.com/docs/en/settings) · [Memory](https://code.claude.com/docs/en/memory) · [Model](https://code.claude.com/docs/en/model-config) · [Server-managed settings](https://code.claude.com/docs/en/server-managed-settings) · [Headless](https://code.claude.com/docs/en/headless) · [GitHub Actions](https://code.claude.com/docs/en/github-actions) · [Skills](https://code.claude.com/docs/en/skills) · [Plugins](https://code.claude.com/docs/en/discover-plugins)
 
 Tiếp theo: [Mảng 4: Eval, Testing, Debugging](04_eval_testing_debugging.md)

@@ -66,6 +66,7 @@ Bài đầy đủ: [01_agents_workflows](01_agents_workflows.md)
   - [Kiến trúc](01_agents_workflows.md#2-chọn-kiến-trúc): một lần gọi → workflow → agent, dừng ở cái đầu tiên đủ dùng.
   - [Năm mẫu workflow](01_agents_workflows.md#các-mẫu-workflow-nên-thuộc): nối chuỗi, phân luồng, song song, chia việc động, sinh rồi chấm.
   - [Nơi chạy](01_agents_workflows.md#3-chọn-runtime): thiếu người làm hạ tầng thì managed, dữ liệu không được rời mạng thì tự host.
+  - [Claude Managed Agents](01_agents_workflows.md#claude-managed-agents-năm-điều-hay-bị-hỏi): lịch sử mặc định ở phía Anthropic; mất kết nối thì đọc lại lịch sử event.
 - **Chạy cho đúng**
   - [Vòng lặp](01_agents_workflows.md#4-vòng-lặp-đúng): tiếp tục khi `tool_use`, xong khi `end_turn`, giới hạn cứng nằm ở harness.
   - [Hook dạng lệnh shell](01_agents_workflows.md#5-hook): exit 2 thì chặn, exit 1 thì tool vẫn chạy.
@@ -78,6 +79,7 @@ Bài đầy đủ: [01b_agent_sdk](01b_agent_sdk.md)
 
 - **Quyền**
   - [Sáu bước xét](01b_agent_sdk.md#2-quyền-sáu-bước-xét-một-lệnh-gọi): `allowed_tools` là duyệt sẵn, không phải giới hạn.
+  - [Tool tự viết](01b_agent_sdk.md#tool-tự-viết-mcp-server-ngay-trong-process): bọc hàm thành MCP server trong process; tự liệt kê `tools` thì nhớ có `Skill`.
   - [Chọn cơ chế](01b_agent_sdk.md#chọn-cơ-chế): muốn cấm thì dùng `disallowed_tools`, muốn soi tham số thì dùng hook.
 - **Hook**
   - [Chọn sự kiện](01b_agent_sdk.md#chọn-sự-kiện): `PreToolUse` để ngăn, `PostToolUse` để ghi việc đã xong.
@@ -101,6 +103,7 @@ Bài đầy đủ: [02_applications_integration](02_applications_integration.md)
 - **A. Cơ chế Messages API**
   - [`stop_reason`](02_applications_integration.md#bảng-stop_reason-đầy-đủ): đọc trường này trước khi dùng `content`.
   - [API không tự làm hộ](02_applications_integration.md#api-không-tự-làm-hộ-bạn): không nhớ hội thoại, không chạy client tool, không giữ thứ tự batch.
+  - [Chỉ dẫn giữa hội thoại](02_applications_integration.md#thêm-chỉ-dẫn-giữa-hội-thoại): chèn message `role: "system"` ở cuối để giữ cache.
   - [SDK hay HTTP thẳng](02_applications_integration.md#dùng-sdk-hay-gọi-http-thẳng): SDK lo header, retry, phân trang; không làm câu trả lời khác đi.
   - [Batch](02_applications_integration.md#batch-huỷ-hết-hạn-và-lưu-kết-quả): huỷ rồi vẫn đọc được phần đã xong, kết quả giữ 29 ngày.
   - [Streaming](02_applications_integration.md#đọc-luồng-streaming): gom từng mảnh, thấy `message_stop` mới là đủ.
@@ -110,9 +113,16 @@ Bài đầy đủ: [02_applications_integration](02_applications_integration.md)
   - [Ép schema](02_applications_integration.md#ép-schema-hai-chỗ-khác-nhau): `output_config.format` cho câu trả lời, `strict` cho tham số tool.
   - [Web fetch](02_applications_integration.md#web-fetch-url-phải-có-sẵn-trong-hội-thoại): URL chỉ nằm trong system prompt thì bị từ chối.
   - [Nhiều ảnh](02_applications_integration.md#gửi-nhiều-ảnh): muốn so sánh thì gửi chung một request, mỗi ảnh một khối có nhãn.
+  - [PDF](02_applications_integration.md#gửi-pdf): mỗi file một khối `document` có tên, quá 600 trang thì chia theo chương.
 - **B. Ranh giới ứng dụng**
   - [Cái gì được đi qua](02_applications_integration.md#b-ranh-giới-ứng-dụng): chỉ gửi trường cần thiết, lịch sử giữ ở server, trường có thể thiếu thì cho phép `null`.
+  - [Đặt gì ở đâu](02_applications_integration.md#thứ-gì-đặt-ở-đâu-trong-request): chính sách ở `system`, quyền ở code, model không đọc `metadata`.
+  - [Dữ liệu của ai](02_applications_integration.md#dữ-liệu-của-ai-thì-người-đó-thấy): kiểm tra quyền theo người đăng nhập, không theo mã khó đoán.
+  - [Chờ người duyệt](02_applications_integration.md#việc-cần-người-bấm-duyệt): vẫn trả `tool_result` nói rõ là đang chờ.
+  - [Từ claude.ai sang API](02_applications_integration.md#từ-claudeai-sang-api): chỉ dẫn, tài liệu và tool không đi theo.
 - **C. Cấu hình và SDLC**
+  - [Vòng đời](02_applications_integration.md#vòng-đời-một-ứng-dụng-ai): yêu cầu → thiết kế → xây dựng → vận hành → ngừng.
+  - [Phát hành prompt](02_applications_integration.md#phát-hành-và-theo-dõi-prompt): phiên bản bất biến, canary có ngưỡng quay lui, chấm mẫu thật mỗi ngày.
   - [Năm nguyên tắc](02_applications_integration.md#năm-nguyên-tắc): ghim phiên bản model, coi prompt là code, CI chạy eval.
   - [Cấu hình cho cả đội](02_applications_integration.md#cấu-hình-claude-code-cho-cả-đội): CI chưa trust thì bỏ qua allow rule, deny rule và hook vẫn có hiệu lực.
 - **D. Khả năng chống chịu**
@@ -120,6 +130,8 @@ Bài đầy đủ: [02_applications_integration](02_applications_integration.md)
   - [Nhân số lần thử](02_applications_integration.md#bẫy-nhân-số-lần-thử): SDK đã retry sẵn 2 lần, chỉ giữ một lớp retry.
   - [200 chưa phải thành công](02_applications_integration.md#streaming-200-chưa-phải-là-thành-công): giữa luồng vẫn có thể có `event: error`.
   - [Lần sinh dài](02_applications_integration.md#lần-sinh-dài): có người chờ thì streaming, không ai chờ thì batch.
+  - [Rate limit](02_applications_integration.md#rate-limit-và-trần-chi-tiêu): tính theo tổ chức, đọc cache không tính; hết trần chi tiêu thì ngừng retry.
+  - [Nơi chạy](02_applications_integration.md#dữ-liệu-ở-nước-nào-chạy-trên-nền-nào): `inference_geo`, và những thứ Bedrock không có.
   - [Files API](02_applications_integration.md#files-api): `.docx` và `.xlsx` phải chuyển đổi trước, không nhận `file_id` từ người dùng cuối.
 - **Luyện:** [đề mảng 2](de_mang_2.md) · [câu A1–A8](luyen_tap.md#a1-tool-call-bị-cắt-giữa-chuỗi) · [câu B3–B4](luyen_tap.md#b3-integration-lỗi-429) · [lab Messages API](../lab_messages_api/README.md) · [lab ranh giới](../lab_app_boundary/README.md) · [lab offline 1–2](../lab_offline/README.md)
 
@@ -130,13 +142,20 @@ Bài đầy đủ: [03_claude_code](03_claude_code.md)
 - **Cấu hình**
   - [`CLAUDE.md`](03_claude_code.md#2-claudemd-context-thường-trực): là lời đề nghị, giữ dưới 200 dòng.
   - [Settings](03_claude_code.md#3-settings-và-thứ-tự-ưu-tiên): managed cao nhất, luật quyền xét deny → ask → allow.
+  - [Settings không có tác dụng](03_claude_code.md#sửa-settings-mà-không-thấy-đổi): xem `/status`; JSON không có ghi chú; `model` chỉ đọc lúc mở phiên.
+  - [Chọn model](03_claude_code.md#chọn-model-cho-phiên-và-cho-cả-đội): `/model` → `--model` → `ANTHROPIC_MODEL` → settings.
+  - [Chính sách công ty](03_claude_code.md#chính-sách-cho-cả-công-ty): phiên cloud và laptop cần hai đường phát khác nhau.
   - [Permission mode](03_claude_code.md#4-permission-mode): `bypassPermissions` chỉ dùng trong môi trường cô lập.
 - **Vận hành**
   - [Headless và CI](03_claude_code.md#5-headless-và-ci): `claude -p` với quyền hẹp qua `--allowedTools`.
+  - [Dừng một lần chạy](03_claude_code.md#dừng-một-lần-chạy): SIGTERM thoát với mã 143 và không có kết quả.
+  - [GitHub Actions](03_claude_code.md#github-actions): có `prompt` thì tự chạy, không có thì chờ `@claude`.
   - [Phiên dài](03_claude_code.md#6-quản-lý-phiên-dài): cùng việc thì `/compact`, việc khác thì `/clear`.
 - **Mở rộng**
   - [Chọn cơ chế](03_claude_code.md#7-chọn-cơ-chế-mở-rộng): mỗi lần phải xảy ra → hook, thỉnh thoảng mới dùng → skill, hệ thống ngoài → MCP.
   - [Skill và slash command](03_claude_code.md#skill-và-slash-command): quy trình có tác dụng phụ thì chỉ để người gọi.
+  - [Viết skill](03_claude_code.md#viết-skill-cho-đúng): không được gọi thì sửa `description`.
+  - [Plugin](03_claude_code.md#plugin): marketplace bên thứ ba mặc định không tự cập nhật.
 - **Luyện:** [câu B5–B7](luyen_tap.md#b5-claude-code-quy-trình-phát-hành) · [lab hook thật](../lab_agents_workflows/04_claude_code_hooks/README.md)
 
 ## 4. Eval, Testing, and Debugging
@@ -253,9 +272,9 @@ Bài đầy đủ: [08_tools_mcp](08_tools_mcp.md)
   - [Ngoại lệ](dang_de.md#5-ngoại-lệ-khi-mẹo-quay-lại-cắn-bạn): model chưa được cho biết thì sửa prompt mới đúng.
   - [Riêng mảng 5](dang_de.md#riêng-bộ-3-chọn-model-và-tối-ưu): các lựa chọn gần như luôn sai, như hạ `max_tokens` để tiết kiệm.
 - **Làm đề theo thứ tự**
-  1. [Đề mảng 1](de_mang_1.md): 33 câu.
-  2. [Đề mảng 2](de_mang_2.md): 36 câu.
-  3. [Đề mảng 5](de_mang_5.md): 40 câu.
+  1. [Đề mảng 1](de_mang_1.md): 42 câu.
+  2. [Đề mảng 2](de_mang_2.md): 60 câu.
+  3. [Đề mảng 5](de_mang_5.md): 60 câu.
   4. [Luyện tập có đáp án](luyen_tap.md): 26 câu, có đủ cả 8 mảng.
   5. [Đề trộn](de_thi_thu.md): 60 câu của mảng 1 và 2, làm sau cùng.
 

@@ -39,13 +39,16 @@ if dem + MAX_TOKENS > CUA_SO:
 
 | Dấu hiệu | Nghĩa | Sửa |
 |---|---|---|
-| 400 "prompt is too long" | Riêng **input** đã quá cửa sổ | Chia nhỏ, tóm tắt, xoá output tool cũ |
+| 400 "prompt is too long" | Riêng **input** đã quá cửa sổ | Chia nhỏ, tóm tắt, xoá output tool cũ. Hạ `max_tokens` vô ích |
 | `stop_reason: model_context_window_exceeded` | Input vừa, nhưng output viết tới lúc **đầy cửa sổ** | Chia nhỏ input. Tăng `max_tokens` vô ích |
 | `stop_reason: max_tokens` | Chạm trần output bạn đặt | Tăng `max_tokens`, hoặc hạ effort |
 
-**Ba lưu ý khi đếm:**
+**Input + `max_tokens` lớn hơn cửa sổ thì sao?** Từ thế hệ 4.5, API **vẫn nhận** request, rồi dừng giữa chừng nếu viết tới lúc đầy. API không tự cắt bớt phần cũ giúp bạn. Vì vậy code phải coi cả `max_tokens` lẫn `model_context_window_exceeded` là **chưa xong**, đừng lưu như bản hoàn chỉnh.
+
+**Bốn lưu ý khi đếm:**
 
 - **Đừng thay bằng hệ số khác.** "Số từ × 1,3" hay "hệ số cũ × 1,3" vẫn là đoán. Mỗi tài liệu lệch một kiểu, nên phải đếm từng request bằng model đích.
+- **Đếm đúng phần chiếm nhiều token.** Chat gửi lại cả lịch sử ở mỗi lượt, nên dự báo phải đếm **trọn vài hội thoại thật, từng lượt một**. Chỉ đếm system prompt và tool rồi nhân tỷ lệ lên là đo nhầm chỗ.
 - **Cache không giải phóng chỗ.** Token đọc từ cache rẻ hơn nhưng vẫn nằm trong context window.
 - `count_tokens` không nhận ảnh hay PDF gửi bằng URL hoặc `file_id` (hãy gửi base64), và không nhận request có server tool như web search.
 
@@ -97,6 +100,15 @@ Năm điều hay bị hỏi về effort:
 - **Hạ effort không làm câu trả lời ngắn lại bao nhiêu.** Phần chữ dài thì sửa prompt: "chỉ trả nhãn và một câu lý do".
 - **Mức mặc định khác nhau theo model** (bảng dưới). Đổi model mà không ghi effort thì chất lượng có thể tụt, dù code không đổi. Luôn ghi rõ effort.
 - **`adaptive` không phải một mức effort.** `adaptive` là giá trị của `thinking`. Effort chỉ có `low`, `medium`, `high`, `xhigh`, `max`, và có tác dụng kể cả khi không bật thinking.
+
+**Muốn model suy luận sâu hơn thì chỉnh gì?** Tăng effort cho đúng nhóm ca khó, rồi chạy lại tập có nhãn. Những cách sau không làm model nghĩ sâu hơn:
+
+| Đáp án nghe hợp lý | Sự thật |
+|---|---|
+| Tăng `max_tokens` khi câu trả lời không hề bị cắt | Trần cao hơn, cách nghĩ vẫn vậy |
+| Chạy model yếu ba lần rồi lấy đa số | Giảm sai ngẫu nhiên, không thêm năng lực, mà tốn gấp ba |
+| Chọn câu trả lời dài nhất | Dài không có nghĩa là đúng |
+| Nhét thêm cả database vào prompt | Thêm nhiễu. Lỗi là nối dữ kiện, không phải thiếu dữ kiện |
 
 ### Thinking theo từng model
 
@@ -171,6 +183,12 @@ Chọn **theo từng bước**, không theo sản phẩm. Ví dụ hệ thống 
 
 Trước khi đổi tier, thử **đổi effort trên model đang dùng**: ít thay đổi hơn mà thường đủ. Nếu mọi mức effort đều không đạt, lúc đó mới lên tier **rẻ nhất vượt qua eval**.
 
+**Vì sao thử effort trước?** Lên tier thì **mọi** token đều đắt hơn, kể cả input. Tăng effort chủ yếu thêm token output. Hồ sơ dài mà câu trả lời ngắn thì tăng effort rẻ hơn hẳn.
+
+**Hai tier chỉ chênh nhau một điểm phần trăm** trên tập có nhãn, việc lại đơn giản và nhiều: chọn tier rẻ.
+
+**Đừng dùng "JSON sai schema" làm tín hiệu để đẩy ca khó lên model mạnh.** Model trích nhầm ngày vẫn trả JSON đúng schema, nên lỗi lọt qua.
+
 ### Rẻ mỗi request chưa chắc rẻ mỗi việc
 
 Tier nhỏ có giá token thấp hơn, nhưng nếu nó cần nhiều lượt hơn hoặc hay phải chạy lại thì tổng tiền có thể tăng. Hãy so:
@@ -196,14 +214,17 @@ chi phí mỗi việc thành công = tổng tiền API / số việc hoàn thàn
 
 **TTFT** (time to first token) là thời gian tới chữ đầu tiên. **Tốc độ sinh** là số token mỗi giây sau đó. Hai thứ khác nhau, nên phải đo đúng cái đề đòi.
 
+Ví dụ yêu cầu là "chữ đầu tiên trong 1 giây". Hãy phát lại hội thoại cũ trên cả hai model, **bật streaming**, ghi thời gian tới chữ đầu ở **từng lượt**. Đo tổng thời gian thì dễ bị lừa: model nhỏ xong sớm có khi chỉ vì nó viết ngắn hơn.
+
 | Vấn đề | Cách xử lý |
 |---|---|
 | Người dùng nhìn màn hình trống | **Streaming**, và đo TTFT khi đang bật streaming |
 | Chữ đầu ra chậm vì model nghĩ lâu | Hạ effort |
 | Chữ đầu ra chậm vì prompt dài lặp lại | Prompt caching |
 | Đoạn trả lời dài chạy ra quá chậm | **Fast mode**, hoặc tier nhanh hơn |
+| **Chương trình** cần trọn câu trả lời, như một nhãn | Tier nhanh hơn hoặc hạ effort. Streaming không giúp, vì vẫn phải chờ đủ chữ |
 
-**Fast mode** (`speed: "fast"`): **cùng một model**, không giảm chất lượng, sinh token nhanh hơn tới 2,5 lần với **giá cao hơn**. Nó cải thiện tốc độ sinh chứ không cải thiện TTFT, chỉ có ở một số model, và đổi qua lại giữa hai tốc độ làm mất cache.
+**Fast mode** (`speed: "fast"`): **cùng một model**, không giảm chất lượng, sinh token nhanh hơn tới 2,5 lần với **giá cao hơn**. Nó cải thiện tốc độ sinh chứ không cải thiện TTFT, chỉ có ở một số model, không dùng được với Batch, và đổi qua lại giữa hai tốc độ làm mất cache.
 
 ### Phát hành phiên bản mới
 1. Pin phiên bản hiện tại.
@@ -212,6 +233,18 @@ chi phí mỗi việc thành công = tổng tiền API / số việc hoàn thàn
 4. Triển khai theo giai đoạn: 5% → 25% → 100%, có đường quay lại.
 
 "Mới hơn" hay "lớn hơn" không tự động là "tốt hơn cho prompt của tôi". Alias trôi lấy mất quyền quyết định thời điểm hành vi thay đổi.
+
+**So hai phiên bản bằng những con số nào?** Mọi thứ mà hệ thống có yêu cầu, không chỉ chất lượng câu chữ:
+
+| Loại việc | Đo thêm |
+|---|---|
+| Trích xuất, phân loại | Độ đúng từng trường, độ trễ, chi phí |
+| Output đi vào hệ thống khác | Cấu trúc có đúng không |
+| Agent | Chọn đúng tool, đúng tham số, **số lần gọi tool**, thời gian mỗi phiên |
+
+- **Được chỗ này, hỏng chỗ kia thì chưa đổi.** Bản mới suy luận tốt hơn nhưng 5% sai định dạng: sửa prompt cho bản mới, chạy lại cả hai bộ, đạt hết mới chuyển.
+- **Đừng chuyển trước rồi trông vào cảnh báo.** Cảnh báo chỉ kêu khi khách đã gặp lỗi.
+- **Mỗi lần đổi một thứ.** Đổi model cùng lúc với schema thì không biết lỗi từ đâu.
 
 **Hai loại phiên bản, đừng lẫn:**
 
@@ -244,6 +277,8 @@ chi phí mỗi việc thành công = tổng tiền API / số việc hoàn thàn
 | Số token đo trên model cũ | Lệch khoảng 30% nếu tokenizer khác | Đếm lại, sửa `max_tokens` và dự báo chi phí |
 
 Chuyển sang model **cũ hơn hoặc nhỏ hơn** cũng có thể hỏng: Haiku 4.5 không nhận `adaptive`.
+
+**Hết lỗi 400 chưa phải là xong.** Với `budget_tokens`, model nghĩ ở mọi request. Với `adaptive`, câu dễ có thể không có khối thinking nào, và không mức effort nào trả lại "ngân sách cố định" như cũ. Phải chạy lại eval và sửa phần code đọc response.
 
 ## 3. Tối ưu chi phí
 
@@ -289,15 +324,31 @@ Hỏi theo thứ tự, trước khi đọc các lựa chọn:
 | Viết ba bản nháp, chỉ lưu một | Yêu cầu một bản | Cache, batch |
 | Cùng sổ tay dài đi kèm mọi câu hỏi | Cache | Batch, nếu có người chờ |
 | Việc 2 giờ sáng gọi từng request thường | Batch | Hạ tier |
+| Một hồ sơ dài, hỏi sáu câu bằng sáu request | Cache đặt **sau hồ sơ**, hoặc hỏi cả sáu câu trong một request | Cache chỉ sau phần hướng dẫn ngắn |
+| Mỗi tài liệu chỉ gửi đúng một lần, không ai chờ | Batch | Cache: chỉ có ghi, không có đọc, nên còn đắt thêm |
+| Tool trả cả bản ghi, chỉ dùng vài trường | Trả đúng các trường cần. Kết quả tool bị gửi lại ở **mọi lượt sau** | Hạ `max_tokens` |
 
 **Hạ `max_tokens` không phải cách tiết kiệm.** Nó không làm model viết ngắn hơn, chỉ cắt ngang câu trả lời. Bạn trả tiền cho token đã sinh, không phải cho trần đã đặt.
 
 **Batch chỉ đổi giá và thời gian chờ.** Nó không bỏ giới hạn kích thước request và không dùng tokenizer khác.
 
+**Streaming không rẻ hơn.** Nó chỉ đưa chữ ra sớm hơn, số token vẫn vậy.
+
+**`file_id` không giảm token.** Files API giúp khỏi tải lại file, nhưng nội dung file vẫn tính là input ở **mỗi** request dùng nó. Muốn rẻ hơn thì thêm cache.
+
+**Đề có điều kiện "mà không..." thì loại trước khi so giá:**
+
+| Đề nói | Loại ngay |
+|---|---|
+| Không đổi nội dung model đọc | Tóm tắt, rút gọn prompt, chỉ gửi vài lượt gần nhất |
+| Không đổi cách model viết, hoặc giữ con số đã đo | Hạ effort, đổi model, sửa prompt, gộp nhiều việc vào một request |
+| Vẫn trả lời ngay cho người đang chờ | Batch |
+| Giữ riêng dữ liệu từng khách hàng | Gộp dữ liệu mọi khách vào một khối cache chung |
+
 ### Vài điểm về giá
 
 - **Token output đắt hơn token input**, thường gấp 5 lần. Dự báo mà áp giá input cho tất cả thì luôn thấp hơn hoá đơn.
-- **Batch và caching cộng dồn được.** Việc qua đêm có chung một khối dài thì dùng cả hai. Batch có thể chạy quá 5 phút, nên cân nhắc TTL 1 giờ.
+- **Batch và caching cộng dồn được.** Việc qua đêm có chung một khối dài thì dùng cả hai. Batch có thể chạy quá 5 phút, nên cân nhắc TTL 1 giờ. Request trong batch chạy song song, không theo thứ tự, nên cache **không chắc lần nào cũng trúng** (thường 30% tới 98%).
 - **Haiku 5.5 có hai mức giá:** prompt trên 100.000 token bị tính giá cao hơn cho **cả request**, và token đọc từ cache vẫn được đếm vào mốc đó. Các model 1M khác giữ một mức giá.
 - **Cần cùng một câu chữ mỗi lần xem?** Sinh một lần, lưu lại rồi phục vụ bản đã lưu. Vừa rẻ vừa không đổi chữ.
 
@@ -349,7 +400,8 @@ messages=[{"role": "user", "content": f"Hôm nay {today}. {cau_hoi}"}],   # ph�
 - **Rolling breakpoint:** hội thoại dài ra thì đặt breakpoint ở khối cuối, dời theo mỗi lượt.
 - **Đặt breakpoint ở khối cuối cùng còn giống nhau** giữa các request. Đặt trên câu hỏi thay đổi mỗi lần thì lần nào cũng ghi, không lần nào đọc.
 - **Breakpoint không cache từng đoạn riêng.** Mỗi breakpoint lưu toàn bộ từ đầu tới vị trí đó. Thêm breakpoint thứ hai sau dòng thời gian không cứu được gì.
-- **Phần dùng chung đứng trước phần riêng.** Ví dụ email cho nhiều công ty: hướng dẫn chung → catalog của công ty → hồ sơ từng khách.
+- **Đã cache vẫn phải gửi đủ.** Bỏ định nghĩa tool ở request sau thì Claude không còn tool để gọi, và prefix cũng khác đi.
+- **Phần dùng chung đứng trước phần riêng.** Ví dụ email cho nhiều công ty: hướng dẫn chung → catalog của công ty → hồ sơ từng khách. Đừng gộp catalog của mọi công ty vào một khối: lộ dữ liệu chéo, và khối khổng lồ đó vẫn bị tính tiền đọc ở mọi request.
 
 **Automatic caching:** đặt một `cache_control` ở **ngoài cùng** request, API tự đặt breakpoint vào khối cuối và dời theo hội thoại. Hợp với chat nhiều lượt. Không hợp khi khối cuối mỗi lần một khác, như phân loại từng tin: khi đó tự đặt breakpoint sau phần cố định.
 
@@ -369,6 +421,23 @@ response = client.messages.create(
 | Trên 1 giờ | Thường không nên cache | Cache hết hạn trước khi dùng lại |
 
 "Người dùng quay lại sau 10–20 phút, lần nào cũng ghi cache" là tín hiệu của TTL 1 giờ.
+
+### Làm nóng cache trước khi khách tới
+
+Quầy vé mở lúc 8 giờ và khách đầu tiên luôn phải chờ lâu, vì cache còn trống. Lúc 7:59, gửi một request có `max_tokens=0`: API đọc prompt, ghi cache rồi trả về ngay, không sinh chữ nào.
+
+```python
+client.messages.create(
+    model=MODEL, max_tokens=0, tools=TOOLS,
+    system=[{"type": "text", "text": HUONG_DAN, "cache_control": {"type": "ephemeral"}}],
+    messages=[{"role": "user", "content": "."}],            # câu giữ chỗ, đứng sau breakpoint
+)
+```
+
+- Breakpoint phải đặt **rõ ràng ở phần dùng chung**. Automatic caching đặt nó vào câu giữ chỗ, nên request thật không khớp.
+- Giữ nguyên thinking và effort như request thật.
+- `max_tokens=0` bị từ chối (400) khi đi cùng streaming, `thinking` kiểu `enabled`, `output_config.format`, `tool_choice` ép gọi tool, hoặc nằm trong batch.
+- Vẫn trả tiền ghi cache, và cache vẫn hết hạn theo TTL. Mở lúc 7:00 cho khách 8:00 với TTL 5 phút là vô ích.
 
 ### Kẻ phá cache thầm lặng
 | Lỗi | Sửa |
@@ -419,6 +488,9 @@ Dòng thời gian đổi theo giây và nằm đầu prefix, nên không lần n
 9. Trực tổng đài hỏi trên cùng một sổ tay, 25 phút một câu, và ngồi chờ trả lời. Chuyển sang batch để giảm nửa giá được không?
 10. Prompt sắp đầy cửa sổ. Đặt cache cho tài liệu dài có tạo thêm chỗ không?
 11. Việc chạy đêm viết ba bản nháp nhưng chỉ lưu bản đầu, một nửa output là thinking. Giảm tiền bằng cách nào?
+12. Mỗi đêm chấm 5.000 bài luận, mỗi bài một lần, sáng mai mới xem. Đặt cache lên bài luận có rẻ hơn không?
+13. Tải sổ tay lên Files API rồi dùng `file_id`. Hoá đơn input có giảm không?
+14. Model nhỏ trả lời xong sớm hơn 40%. Đã đủ để nói nó đạt yêu cầu "chữ đầu trong 1 giây" chưa?
 
 <details><summary>Đáp án</summary>
 
@@ -433,6 +505,9 @@ Dòng thời gian đổi theo giây và nằm đầu prefix, nên không lần n
 9. Không. Có người chờ nên không dùng batch. Request cách nhau 25 phút thì đổi TTL sang 1 giờ.
 10. Không. Cache giảm giá chứ không giảm số token trong cửa sổ. Phải chia nhỏ hoặc bớt nội dung.
 11. Bỏ hai bản nháp thừa trong prompt, và hạ effort nếu eval vẫn đạt. Hạ `max_tokens` sẽ cắt ngang bản nháp.
+12. Không, còn đắt thêm. Không request nào đọc lại bài luận đó nên chỉ tốn phí ghi. Dùng batch.
+13. Không. File vẫn tính là input mỗi lần dùng. Thêm breakpoint sau file thì mới giảm.
+14. Chưa. Phải đo thời gian tới chữ đầu, có bật streaming. Xong sớm có thể chỉ vì viết ngắn hơn.
 </details>
 
 ## Khác biệt với đề luyện
@@ -446,4 +521,4 @@ Dòng thời gian đổi theo giây và nằm đầu prefix, nên không lần n
 - [Effort](https://platform.claude.com/docs/en/build-with-claude/effort) · [Adaptive thinking](https://platform.claude.com/docs/en/build-with-claude/adaptive-thinking) · [Task budget](https://platform.claude.com/docs/en/build-with-claude/task-budgets) · [Fast mode](https://platform.claude.com/docs/en/build-with-claude/fast-mode)
 - [Đếm token](https://platform.claude.com/docs/en/build-with-claude/token-counting) · [Context window](https://platform.claude.com/docs/en/build-with-claude/context-windows) · [Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) · [Usage and Cost API](https://platform.claude.com/docs/en/manage-claude/usage-cost-api)
 
-Luyện: [Đề ôn mảng 5](de_mang_5.md) (40 câu có ví dụ code). Tiếp theo: [Mảng 6: Prompt and Context Engineering](06_prompt_context_engineering.md)
+Luyện: [Đề ôn mảng 5](de_mang_5.md) (60 câu có ví dụ code). Tiếp theo: [Mảng 6: Prompt and Context Engineering](06_prompt_context_engineering.md)

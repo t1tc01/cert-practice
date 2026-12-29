@@ -47,7 +47,23 @@ Nhiều đáp án sai trong đề gán cho API một khả năng nó không có.
 | `idempotentHint` chặn gọi trùng | Đó chỉ là gợi ý mô tả tool trong MCP. Chống trùng là việc của backend |
 | Kết quả batch trả về đúng thứ tự gửi | Không. Ghép bằng `custom_id` |
 
-Ngoại lệ đang ở bản beta là *message threads*: API giữ hội thoại trong **thời gian ngắn**, nên backend vẫn phải lưu bản của mình.
+Ngoại lệ đang ở bản beta là *message threads*: API giữ hội thoại trong **thời gian ngắn**, nên backend vẫn phải lưu bản của mình. Ba luật ở request nối tiếp:
+
+- Chỉ gửi **tin mới**. Gửi lại tin cũ thì nó có thể xuất hiện hai lần hoặc gây lỗi.
+- `system` và `tools` chỉ gửi ở request **tạo** thread. Gửi lại, kể cả `null`, là 400.
+- `model`, `thinking`, `output_config`, `tool_choice` và header beta phải gửi mỗi lần và **giữ nguyên**, nếu không là 400. Muốn đổi thì tạo thread mới với trọn hội thoại. Gặp `thread_not_found` cũng làm như vậy.
+
+### Thêm chỉ dẫn giữa hội thoại
+Nhân viên bật chế độ "khách VIP" ở lượt 30. Sửa `system` ở đầu thì mất cache của cả hội thoại. Thay vào đó, chèn một message `role: "system"` vào **cuối** `messages`: phần trước giữ nguyên nên vẫn đọc từ cache, và chỉ dẫn vẫn có uy lực của system prompt.
+
+```python
+messages.append({"role": "system", "content": "Khách này là VIP: được đổi vé miễn phí một lần."})
+```
+
+- Phải đứng ngay sau một lượt `user`, không chen giữa `tool_use` và `tool_result`.
+- Sonnet 5.5 và Haiku 5.5 có thể **bỏ qua** nó khi nó đứng ngay sau `tool_result`, vì coi đó là chữ không đáng tin.
+- **Đừng dán chữ lạ vào đây** (email, trang web, kết quả tool): Claude sẽ coi đó là lệnh của bạn.
+- Cần model hỗ trợ: Opus 4.8 trở lên, Sonnet 5.5 và 5.6, Haiku 5.5, dòng Fable 5. Sonnet 5 thì không.
 
 ### Dùng SDK hay gọi HTTP thẳng
 
@@ -94,7 +110,8 @@ for batch in client.messages.batches.list(limit=20):    # tự lật hết các 
 
 - **Huỷ không có nghĩa là mất hết.** Trạng thái `canceling` chưa phải kết thúc. Đợi `processing_status` thành `ended` rồi đọc kết quả: request nào xong trước lúc huỷ vẫn có, và vẫn tính tiền.
 - **Kết quả tải được trong 29 ngày** kể từ lúc tạo batch. Sau đó batch vẫn hiện trong danh sách nhưng kết quả không còn. Cần lâu hơn thì lưu về kho của mình ngay khi batch xong.
-- **Giới hạn mỗi batch:** 100.000 request hoặc 256 MB, chạm mốc nào trước thì dừng ở đó.
+- **Giới hạn mỗi batch:** 100.000 request hoặc 256 MB, chạm mốc nào trước thì dừng ở đó. Nhiều hơn thì chia thành nhiều batch. Khối dùng chung nằm trong mọi request nên bị tính lặp lại: 20 KB × 100.000 request đã là 2 GB.
+- **Gửi lại batch cũ không lấy được kết quả cũ.** API không nhớ câu trả lời trước. Nó chạy lại từ đầu, tính tiền lần nữa, và chữ có thể khác.
 - Request `errored`, `canceled` và `expired` không bị tính tiền.
 
 ### Đọc luồng streaming
@@ -110,7 +127,7 @@ message_stop
 |---|---|---|
 | `message_start` | Vỏ message, `content` rỗng | `stop_reason` còn là `null`, `output_tokens` gần 0. Đừng đọc hai giá trị này ở đây |
 | `content_block_start` | Loại khối, `id` và `name` của tool | `input` của tool lúc này **rỗng** |
-| `content_block_delta` | `text_delta`, `input_json_delta`, `thinking_delta`... | Gom theo `index` |
+| `content_block_delta` | `text_delta`, `input_json_delta`, `thinking_delta`, `signature_delta` | Gom theo `index`. Khối thinking phải lưu cả **chữ ký** thì lượt sau mới gửi lại được |
 | `content_block_stop` | Khối đã đóng | Lúc này mới parse JSON của tool |
 | `message_delta` | `stop_reason` và `usage` | `usage` là số **cộng dồn**, đừng cộng thêm lần nữa |
 | `message_stop` | Hết luồng | Dấu hiệu **duy nhất** cho biết câu trả lời đã về đủ |
@@ -244,10 +261,13 @@ SDK Python và TypeScript, khi nhận Pydantic hoặc Zod, tự gỡ các ràng 
 
 Schema đúng không có nghĩa là nội dung đúng. Mã đơn hàng vẫn phải đối chiếu với hệ thống thật.
 
+**Mỗi báo cáo phải đủ năm mục cố định?** Đừng dùng mảng `sections`, vì schema không ép được số phần tử. Khai báo năm trường bắt buộc: `tom_tat`, `nguyen_nhan`, `anh_huong`... Thiếu mục nào là sai schema ngay.
+
 ### Web fetch: URL phải có sẵn trong hội thoại
 Tool `web_fetch` chỉ mở URL đã xuất hiện trong **user message**, kết quả client tool, hoặc kết quả tìm kiếm trước đó. URL chỉ nằm trong **system prompt** hoặc do model tự viết ra thì bị từ chối, thử lại cũng vô ích.
 
 - Trang quá dài: đặt `max_content_tokens`.
+- `web_fetch` chạy ở máy chủ của Anthropic nên **không vào được mạng nội bộ**. Trang wiki sau VPN thì viết client tool để backend của bạn tải.
 - Mã lỗi hiện tại là `url_not_in_prior_context`; đề luyện ghi `url_not_allowed`. Cách sửa giống nhau.
 
 ### Gửi nhiều ảnh
@@ -268,6 +288,20 @@ content = [
 - Nguồn ảnh: `base64`, `url` hoặc `file` (Files API). Định dạng: JPEG, PNG, GIF, WebP.
 - Muốn **so sánh** thì các ảnh phải nằm trong **cùng một request**. Ba request riêng thì không lần nào model thấy cả ba.
 - Dán chuỗi base64 vào khối `text` là sai: model thấy chữ vô nghĩa, không thấy ảnh.
+- **Toạ độ lệch chỗ?** Ảnh lớn bị thu nhỏ trước khi model xem, và toạ độ trả về tính theo **ảnh đã thu nhỏ**. Tự thu nhỏ ảnh trước khi gửi, hoặc nhân toạ độ với (chiều rộng gốc ÷ chiều rộng sau khi thu nhỏ). Dặn "hãy chính xác hơn" không giúp gì.
+- **Chữ nhỏ trong ảnh lớn bị đọc sai:** cắt vùng cần đọc thành ảnh riêng, gắn nhãn, gửi kèm ảnh toàn cảnh.
+
+### Gửi PDF
+
+| Tình huống | Cách làm |
+|---|---|
+| Hỏi về một PDF | Khối `document` đặt **trước** câu hỏi |
+| So sánh nhiều PDF | Mỗi file một khối `document` có `title` riêng, cùng một request. Đừng ghép thành một file |
+| Cần chỉ ra trang nguồn | Bật `citations`. Câu trả lời kèm số trang |
+| Nhắc tới một trang | Dùng số trang mà **trình xem PDF** hiện, không phải số in ở chân trang |
+| Quá dài | Tối đa **600 trang** mỗi request (100 trang nếu cửa sổ dưới 1 triệu token). Chia theo chương, rồi gộp kết quả |
+
+PDF nhiều biểu đồ có thể đầy context **trước khi** chạm 600 trang, vì mỗi trang được xử lý cả chữ lẫn ảnh. Files API không nâng giới hạn này.
 
 ---
 
@@ -287,6 +321,39 @@ Viết nullable bằng JSON Schema chuẩn: `{"type": ["string", "null"]}`. Từ
 
 Lưu ý phân biệt: *required* và *nullable* là hai chuyện. Trường **bắt buộc có mặt nhưng được phép null** là thiết kế tốt, vì model phải nói rõ "không có".
 
+### Thứ gì đặt ở đâu trong request
+
+| Thứ | Đặt ở | Sai lầm hay gặp |
+|---|---|---|
+| Chính sách, giọng văn, ngôn ngữ trả lời | `system` | Để chính sách trong kết quả tool: model coi đó là dữ liệu không đáng tin và có thể bỏ qua |
+| Khi nào dùng tool, tham số nghĩa là gì | Mô tả tool | Dồn hết vào `system` |
+| Ai được xem gì, hạn mức, chống trùng | **Code của bạn** | Dặn trong prompt |
+| Gói cước, tên thành phố của khách | Chữ trong prompt | Để trong `metadata`: model **không nhìn thấy** trường này |
+| Email, đánh giá, trang web | User content, có thẻ bao | Nối vào `system` |
+
+Người dùng chọn tiếng Nhật trong app thì ghi thẳng vào `system`: "Luôn trả lời bằng tiếng Nhật". Để model tự đoán theo tin nhắn thì tin có lẫn tiếng Anh sẽ làm nó đổi giọng.
+
+### Dữ liệu của ai thì người đó thấy
+
+- **Lịch sử chat:** lưu theo từng người dùng. Trước khi nạp, kiểm tra cuộc hội thoại đó **thuộc về** người đang đăng nhập. Mã hội thoại khó đoán chưa phải là kiểm tra quyền.
+- **Tra cứu:** backend lấy mã khách từ phiên đăng nhập rồi mới truy vấn. Đừng để model điền mã khách, và đừng nạp dữ liệu nhiều khách rồi dặn "chỉ nói về khách này".
+- **Memory tool** (`memory_20250818`) là client tool: Claude chỉ xin đọc và ghi đường dẫn `/memories/...`. Hàm xử lý của bạn đổi nó thành thư mục riêng của từng người, và từ chối đường dẫn thoát ra ngoài như `/memories/../`.
+
+### Việc cần người bấm duyệt
+
+**Đặt hàng, trả tiền:** Claude soạn bản nháp, app hiện nút Xác nhận, và **backend** đặt hàng khi khách bấm. Hỏi "bạn chắc chứ?" trong chat rồi để model tự hiểu câu trả lời là chưa đủ.
+
+**Người duyệt ngày mai mới xem:** mỗi `tool_use` vẫn cần một `tool_result` ở message ngay sau. Trả luôn trạng thái chờ, để hội thoại đi tiếp:
+
+```python
+{"type": "tool_result", "tool_use_id": goi.id,
+ "content": "CHƯA chạy. Yêu cầu YC-88 đang chờ quản lý duyệt. Đừng nói là đã xong."}
+```
+
+### Từ claude.ai sang API
+
+Một project trên claude.ai chạy tốt, gọi API thì kém hẳn: chỉ dẫn của project, file đính kèm và tool **không đi theo**. App phải tự gửi `system`, tài liệu và `tools`. Cũng đừng lấy `CLAUDE.md` làm system prompt cho bot chăm sóc khách: file đó viết cho lập trình viên, đầy lệnh build và quy ước code.
+
 ---
 
 ## C. Cấu hình và tích hợp SDLC
@@ -299,6 +366,42 @@ Lưu ý phân biệt: *required* và *nullable* là hai chuyện. Trường **b�
 - **Pin**: ghi cứng một phiên bản cụ thể.
 - **Alias trôi**: tên tự trỏ sang bản mới nhất, hành vi đổi mà bạn không làm gì.
 - **Regression**: thứ trước đây đúng nay sai sau một thay đổi.
+
+### Vòng đời một ứng dụng AI
+
+| Giai đoạn | Việc chính | Ra được gì |
+|---|---|---|
+| **Yêu cầu** | Biến mong muốn mơ hồ thành con số | Tiêu chí nghiệm thu |
+| **Thiết kế** | Chọn kiến trúc, model, ranh giới dữ liệu | Sơ đồ, danh sách rủi ro |
+| **Xây dựng** | Prompt, tool, code, bộ eval | Bản đạt ngưỡng eval |
+| **Vận hành** | Theo dõi, sửa, nâng model | Số đo hằng ngày |
+| **Ngừng** | Thu hồi quyền, xoá hoặc lưu dữ liệu | Không còn gì chạy ngầm |
+
+**Ba loại yêu cầu, đừng lẫn:**
+
+| Loại | Ví dụ |
+|---|---|
+| Nghiệp vụ: vì sao làm | Giảm 30% thời gian xử lý khiếu nại |
+| Chức năng: hệ thống làm gì | Phân loại đơn, soạn thư trả lời |
+| Hạ tầng: chạy trong điều kiện nào | Chữ đầu tiên dưới 1,5 giây ở p95, chịu 200 người cùng lúc |
+
+"Phải nhanh" chưa dùng được. Hỏi ra ba số: thời gian tới **chữ đầu**, thời gian xong ở **p95**, và **tải lúc cao điểm**. Với lĩnh vực nhạy cảm như luật hay y tế, hỏi sớm: câu trả lời có cần **dẫn nguồn** không, và **ai chịu trách nhiệm** khi nó sai? Hai câu đó đổi cả thiết kế.
+
+### Phát hành và theo dõi prompt
+
+- **Bản mẫu chưa có tài liệu:** trước khi viết lại, chạy nó trên một bộ ca mẫu để có **baseline**. Không có mốc này thì không biết bản mới tốt hơn hay kém hơn.
+- **Đổi định dạng output:** liệt kê mọi nơi đang đọc output đó (code parse, dashboard, đội khác) và kiểm tra từng nơi **trước** khi phát hành.
+- **Phiên bản prompt là bất biến.** Sửa thì tạo bản mới. Một con trỏ "đang phát hành" trỏ tới một bản, nên quay lui chỉ là đổi con trỏ. Bản đã qua staging là đúng bản lên production, không gõ lại.
+
+| Kiểu phát hành | Người dùng thấy bản mới? | Chọn khi |
+|---|---|---|
+| **Shadow** | Không. Chạy song song, chỉ ghi lại | Chưa dám cho khách thấy kết quả |
+| **Canary** | 2% người dùng, có **ngưỡng tự quay lui** định trước | Cần số liệu thật với rủi ro nhỏ |
+| **Đổi hết một lần** | Tất cả | Gần như không bao giờ là đáp án đúng |
+
+**Sau khi phát hành:** mỗi ngày lấy ngẫu nhiên một mẫu hội thoại thật, chấm theo cùng rubric và so với baseline. HTTP 200 và độ trễ đẹp không cho biết câu trả lời đúng hay sai.
+
+**Khi ngừng một ứng dụng:** chuyển người dùng sang nơi mới, lưu những gì luật bắt giữ, liệt kê và xoá file trên Files API, rồi thu hồi API key. Tắt giao diện thôi thì key và file vẫn còn đó.
 
 ### Năm nguyên tắc
 1. **Pin phiên bản model.** Chỉ đổi sau khi regression eval đạt.
@@ -349,7 +452,7 @@ log.info("llm_call", extra={
 | 403 | `permission_error` | **Không** | Kiểm tra quyền workspace, tổ chức |
 | 404 | `not_found_error` | **Không** | Sai model ID hoặc đường dẫn |
 | 413 | `request_too_large` | **Không** | Chia nhỏ, nén ảnh |
-| 429 | `rate_limit_error` | Có | Theo `retry-after` |
+| 429 | `rate_limit_error` | Có, trừ khi hết trần chi tiêu tháng | Theo `retry-after` |
 | 500 | `api_error` | Có | Backoff + jitter |
 | 504 | `timeout_error` | Có | Backoff; output dài thì chuyển sang streaming |
 | 529 | `overloaded_error` | Có | Backoff + jitter |
@@ -372,8 +475,43 @@ Một lệnh gọi blocking kéo dài nhiều phút dễ bị timeout ở proxy 
 
 Báo cáo mất nhiều phút mà người dùng không cần giữ trang mở: endpoint trả **202 kèm mã công việc** ngay, một worker nền gọi Claude bằng streaming, client hỏi trạng thái qua endpoint khác. Retry khi client timeout chỉ làm chạy lại từ đầu, tốn tiền thêm.
 
+### Rate limit và trần chi tiêu
+
+Có ba giới hạn, tính cho **cả tổ chức** và riêng từng nhóm model: số request mỗi phút (RPM), token vào mỗi phút (ITPM), token ra mỗi phút (OTPM).
+
+- **Tạo thêm API key không thêm hạn mức.**
+- Token **đọc từ cache không tính** vào ITPM. Cache tốt là cách tăng thông lượng mà không cần xin thêm.
+- OTPM tính số token **thật sự sinh ra**, nên hạ `max_tokens` không giúp gì.
+- Header `anthropic-ratelimit-*` cho biết còn bao nhiêu. Đọc nó để giảm tốc trước khi bị chặn.
+
+Cùng là 429 nhưng có ba bệnh khác nhau:
+
+| Dấu hiệu | Bệnh | Sửa |
+|---|---|---|
+| Có `retry-after` | Hết hạn mức phút này | Chờ đúng thời gian đó, có jitter |
+| Chưa chạm hạn mức mà vẫn 429, `error_code` là `ramp_limit_exceeded` | **Ramp limit**: tăng tải quá nhanh | Chờ theo `retry-after`, giữ mức đang chạy được, rồi mỗi phút tăng một nấc. Batch không bị giới hạn này |
+| Không có `retry-after`, `error_code` là `enforced_spend_limit_reached` | Hết **trần chi tiêu tháng** | **Ngừng retry**, tạm dừng hàng đợi, báo người phụ trách |
+
+Trần do **chính bạn đặt** trong Console thì trả **400**, không phải 429. Thông báo bắt đầu bằng "You have reached your specified API usage limits". Cách xử lý như nhau: dừng và báo người.
+
+Hàng nghìn việc cùng lúc thì giới hạn số request đang bay:
+
+```python
+cong = asyncio.Semaphore(20)                 # tối đa 20 request cùng lúc
+
+async def xu_ly(viec):
+    async with cong:
+        return await client.messages.create(model=MODEL, max_tokens=1000, messages=viec)
+
+ket_qua = await asyncio.gather(*(xu_ly(v) for v in cac_viec))
+```
+
+**Ghi log để hỏi hỗ trợ được:** `response._request_id`, model, phiên bản prompt. Khi lỗi, mã nằm ở `loi.request_id`. SDK cũng **từ chối gửi** request không streaming mà nó ước tính chạy quá 10 phút: chuyển sang streaming.
+
+Tám dịch vụ mỗi nơi một hàm gọi Claude thì retry, log và timeout sẽ mỗi nơi một kiểu. Gom vào **một module dùng chung** bọc quanh SDK.
+
 ### Files API
-Tải file lên một lần, dùng lại bằng `file_id`.
+Tải file lên một lần, dùng lại bằng `file_id`. Cách này giảm dung lượng gửi đi, **không giảm token**: nội dung file vẫn tính là input ở mỗi request.
 
 | Loại file | Khối dùng |
 |---|---|
@@ -384,6 +522,36 @@ Tải file lên một lần, dùng lại bằng `file_id`.
 | `.csv`, `.md` | Gửi như text, hoặc tải lên với kiểu `text/plain` |
 
 `file_id` dùng chung trong cả workspace, nên **không bao giờ nhận `file_id` từ người dùng cuối**.
+
+| Tình huống | Vì sao, làm gì |
+|---|---|
+| `file_id` báo 404 dù vừa tải lên | API key thuộc **workspace khác** |
+| Tải xuống file mình đã tải lên: 400 | Chỉ tải được file do Claude **tạo ra** (code execution, skill). Bản gốc thì giữ ở kho của mình |
+| File cũ đầy dần | File sống tới khi bạn xoá. Đặt `expires_in_seconds` (1 giờ tới 90 ngày) lúc tải lên |
+| 413 vì base64 quá nặng | Tải lên Files API rồi gửi `file_id` |
+
+Hết hạn rồi thì nội dung không đọc được nữa, nhưng tên file và metadata còn hiện tới 30 ngày. Cần xoá sớm hơn thì gọi lệnh xoá, đừng chờ hết hạn.
+
+### Dữ liệu ở nước nào, chạy trên nền nào
+
+**Bắt buộc xử lý tại Mỹ:** đặt `inference_geo: "us"` ở request, và giới hạn `allowed_inference_geos` của workspace còn `us` để request đặt sai bị trả 400. Chỉ đặt giá trị **mặc định** cho workspace thì request vẫn ghi đè được. Cần model từ 4.6, giá cao hơn 10%. Bằng chứng cho kiểm toán là `response.usage.inference_geo` lưu trong log của từng request. Dặn trong prompt không có tác dụng gì.
+
+**Chuyển sang Amazon Bedrock:** phần Messages gần như giữ nguyên, nhưng phải đổi client (`AnthropicBedrockMantle`), cách xác thực (AWS) và model ID (`anthropic.claude-...`). Kiểm tra cả **model** có ở đó chưa: bảng model của client này có Opus 5.5 nhưng chưa có Opus 5.6. Một số tính năng **không có** ở đó:
+
+| Không có trên Bedrock | Thay bằng |
+|---|---|
+| Files API, ảnh và tài liệu theo URL | Gửi base64 |
+| Message Batches | Hàng đợi của bạn |
+| Web search, web fetch, code execution | Client tool |
+| MCP connector | Tự chạy MCP client |
+| Agent Skills | Đưa chỉ dẫn vào prompt, tự chạy script |
+| Models API | Tự ghi thông số model trong cấu hình |
+
+Trình tự: liệt kê tính năng đang dùng → đối chiếu [bảng hỗ trợ](https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock#feature-support) → làm phần thay thế → chạy lại eval → mới chuyển.
+
+> **Khác biệt với đề luyện:** có câu xếp structured outputs vào nhóm Bedrock không có. Tài liệu hiện tại ghi là có.
+
+**Không ghi cứng thông số model.** Models API (`client.models.retrieve(id)`) trả về cửa sổ context, `max_tokens` tối đa và các khả năng. Dùng nó khi app chạy trên Claude API và cho chọn nhiều model.
 
 ## Tự kiểm tra
 1. Ứng dụng gặp 400 và retry 5 lần có backoff. Sai ở đâu?
@@ -405,4 +573,4 @@ Tải file lên một lần, dùng lại bằng `file_id`.
 7. Ép tool thì response chỉ có `tool_use`, không có chữ. Để `auto` và dặn viết lời nhắn trước khi gọi tool.
 </details>
 
-Luyện: [Đề ôn mảng 2](de_mang_2.md) (36 câu có ví dụ code), và 8 câu trong [luyen_tap.md](luyen_tap.md). Tiếp theo: [Mảng 3: Claude Code](03_claude_code.md)
+Luyện: [Đề ôn mảng 2](de_mang_2.md) (60 câu có ví dụ code), và 8 câu trong [luyen_tap.md](luyen_tap.md). Tiếp theo: [Mảng 3: Claude Code](03_claude_code.md)

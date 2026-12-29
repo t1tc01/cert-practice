@@ -53,6 +53,30 @@ Ba hệ quả cần thuộc:
 - `dontAsk` vẫn cho chạy những thứ vốn không cần duyệt, như đọc file trong thư mục làm việc.
 - `disallowed_tools=["Bash"]` gỡ hẳn tool khỏi context. `["Bash(rm *)"]` giữ tool và chỉ chặn lệnh viết đúng mẫu, nên `/bin/rm` vẫn lọt.
 
+### Tool tự viết: MCP server ngay trong process
+
+Hàm Python của bạn thành tool qua hai bước: `@tool`, rồi `create_sdk_mcp_server`. Server này chạy **trong app của bạn**, không cần process hay cổng mạng riêng. SDK lo vòng lặp, lịch sử và việc gửi `tool_result`.
+
+```python
+from claude_agent_sdk import ClaudeAgentOptions, create_sdk_mcp_server, tool
+
+@tool("tra_don", "Tra trạng thái giao của MỘT đơn theo mã DH-xxxxxx", {"ma_don": str})
+async def tra_don(args):
+    don = await kho.lay(args["ma_don"])
+    if don is None:
+        return {"content": [{"type": "text", "text": "Không có mã này."}], "is_error": True}
+    return {"content": [{"type": "text", "text": don.trang_thai}]}
+
+options = ClaudeAgentOptions(
+    mcp_servers={"donhang": create_sdk_mcp_server(name="donhang", tools=[tra_don])},
+    allowed_tools=["mcp__donhang__tra_don"],        # mcp__<khoá>__<tên tool>
+)
+```
+
+Dùng cách này khi app **đã chạy trên Agent SDK** và cần thêm vài hàm riêng. Nếu app chỉ cần vòng lặp cho vài hàm, không cần đọc file hay session, thì Tool Runner gọn hơn ([bài 01](01_agents_workflows.md#3-chọn-runtime)). Viết MCP server chạy riêng chỉ đáng khi **nhiều app** cùng dùng.
+
+**Skill và danh sách `tools`:** khi tự liệt kê `tools`, phải có `"Skill"` trong đó, nếu không Claude không gọi được skill nào dù file skill vẫn nằm đúng chỗ.
+
 ## 3. Hook trong SDK
 
 Hook ở đây là hàm trong app của bạn, khác hook dạng lệnh shell ở bài 01. Nó trả về object thay vì exit code.
@@ -105,7 +129,7 @@ def build_options(signed_in_store: str) -> ClaudeAgentOptions:
 ### Năm bẫy của hook
 
 1. **Matcher so tên tool.** Hook gắn vào `Write|Edit` không thấy lệnh `sed` chạy qua `Bash`. Muốn chặn ghi vào một thư mục bằng mọi đường thì thêm sandbox với `denyWrite`.
-2. **Tool MCP có tên dài.** Tool tự viết cũng vậy: `mcp__<khoá trong mcp_servers>__<tên tool>`. Matcher chỉ gồm chữ, số, `_`, `-`, dấu cách, `,` và `|` được so **đúng nguyên tên**, nên `issue_refund` không khớp `mcp__payments__issue_refund`.
+2. **Tool MCP có tên dài.** Tool tự viết cũng vậy: `mcp__<khoá trong mcp_servers>__<tên tool>`. Matcher chỉ gồm chữ, số, `_`, `-`, dấu cách, `,` và `|` được so **đúng nguyên tên**, nên `issue_refund` không khớp `mcp__payments__issue_refund`. Muốn khớp **mọi tool của một server** thì viết `mcp__payments__.*`: có `.*` thì matcher được hiểu là regex.
 3. **Trả `{}` là không có ý kiến**, không phải từ chối. Ghi cảnh báo rồi trả `{}` thì lệnh vẫn đi tiếp.
 4. **Hook ném lỗi thì hành động vẫn tiếp tục.** Log có cảnh báo `hook_callback_failed`. Hook dùng để gác cổng cần `on_failure="block"`. Riêng `PreToolUse` chạy quá thời gian thì mặc định đã chặn.
 5. **Thứ tự đăng ký không có nghĩa.** Các hook khớp chạy song song, kết quả chặt nhất thắng: **deny > defer > ask > allow**.
@@ -221,6 +245,15 @@ contract_reader = AgentDefinition(
 - Trong Python, các trường nhiều từ của `AgentDefinition` vẫn viết camelCase: `maxTurns`, `disallowedTools`.
 - Chạm `maxTurns`, subagent trả kết quả đánh dấu là chưa trọn vẹn. "Dừng sau ba lần thử" viết trong prompt thì chính model đang lặp phải tự đếm.
 
+**Subagent chạy trên model nào?** Lấy giá trị đầu tiên tìm thấy:
+
+1. `model` mà agent chính truyền lúc giao việc.
+2. Trường `model` trong định nghĩa subagent.
+3. Biến môi trường `CLAUDE_CODE_SUBAGENT_MODEL`, áp cho subagent chưa khai báo model, trừ hai con có sẵn là Explore và Plan.
+4. Model của agent chính.
+
+Vì vậy muốn **một** subagent rẻ hơn thì đặt `model` ở đúng định nghĩa của nó. Đặt biến môi trường sẽ kéo theo cả những subagent khác.
+
 ### Khi nào nên và không nên dùng
 
 | Nên | Không nên |
@@ -264,5 +297,6 @@ Hai dạng đáp án sai gặp nhiều nhất là nhờ model cố hơn và ghi 
 - [Agent loop và result](https://code.claude.com/docs/en/agent-sdk/agent-loop)
 - [Sessions](https://code.claude.com/docs/en/agent-sdk/sessions) và [session storage](https://code.claude.com/docs/en/agent-sdk/session-storage)
 - [Subagents](https://code.claude.com/docs/en/agent-sdk/subagents)
+- [Custom tools](https://code.claude.com/docs/en/agent-sdk/custom-tools) và [skills](https://code.claude.com/docs/en/agent-sdk/skills)
 
 Tiếp theo: [Mảng 2: Applications and Integration](02_applications_integration.md) · Luyện: [Đề ôn mảng 1](de_mang_1.md) · Cách chọn đáp án: [Dạng đề](dang_de.md)

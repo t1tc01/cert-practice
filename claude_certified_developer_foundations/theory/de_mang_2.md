@@ -6,9 +6,9 @@
 
 Các tình huống ở đây là **tự soạn**, bám theo những ý mà hai bộ câu hỏi đã phân tích trong [Dạng đề](dang_de.md) hay kiểm tra. Đây không phải bản dịch và không phải câu hỏi thi thật.
 
-- 30 câu chọn một, 6 câu ghi rõ **Chọn hai**. Câu chọn hai phải đúng cả hai mới tính điểm.
+- 52 câu chọn một, 8 câu ghi rõ **Chọn hai**. Câu chọn hai phải đúng cả hai mới tính điểm.
 - Các chủ đề được trộn lẫn. Tên chủ đề nằm trong đáp án để không lộ gợi ý.
-- Chia 2 phần. Ghi câu trả lời ra giấy, xong một phần mới mở đáp án.
+- Chia 4 phần. Ghi câu trả lời ra giấy, xong một phần mới mở đáp án.
 - Câu nào đoán thì đánh dấu lại, kể cả khi đoán đúng.
 
 ## Cách đọc ví dụ code
@@ -1279,6 +1279,792 @@ for event in stream:
 Chủ đề: Streaming
 </details>
 
+## Phần 3: câu 37 đến 54
+
+### Câu 37
+
+Tổng đài du thuyền có hội thoại dài 80.000 token đang được cache. Giữa chừng, hệ thống xác định khách là hạng Kim Cương và cần thêm một chỉ dẫn. App dùng Claude Opus 5.6. Cách nào thêm được mà vẫn giữ cache?
+
+- **A.** Nối chỉ dẫn vào cuối trường `system` ở đầu request.
+- **B.** Chèn một message `role: "system"` vào cuối `messages`.
+- **C.** Nối chỉ dẫn vào mô tả của tool được gọi nhiều nhất.
+- **D.** Sửa tin nhắn đầu tiên của khách, thêm hạng thành viên.
+
+<details><summary>Đáp án</summary>
+
+**B.** Cache khớp từ đầu tới chỗ khác nhau đầu tiên. Thêm ở cuối thì 80.000 token phía trước vẫn y nguyên.
+
+Bẫy: Thứ tự là tools, system, messages. Sửa ở ba chỗ kia làm phần phía sau phải đọc lại từ đầu với giá đầy đủ.
+
+**Ví dụ:**
+
+```python
+# SAI: system đứng trước mọi message, sửa ở đây thì 80.000 token phía sau mất cache
+system = SYSTEM + "\nKhách hạng Kim Cương: miễn phí đổi phòng."
+
+# ĐÚNG: phần trước giữ nguyên từng byte
+messages.append({"role": "user", "content": tin_moi_cua_khach})
+messages.append({"role": "system", "content": "Khách hạng Kim Cương: miễn phí đổi phòng."})
+```
+
+Chủ đề: Hội thoại và stop_reason
+</details>
+
+### Câu 38
+
+Một sàn thương mại hay gặp 429 vì chạm giới hạn token vào mỗi phút. Mỗi request gửi lại 60.000 token danh mục giống hệt nhau, chưa dùng cache. Cách nào tăng số request chạy được mà không cần xin thêm hạn mức?
+
+- **A.** Tải danh mục lên Files API, vì `file_id` không tính là token đầu vào.
+- **B.** Tạo năm API key rồi chia đều request, vì mỗi key có một hạn mức riêng theo phút.
+- **C.** Đặt breakpoint sau danh mục, vì token đọc từ cache không tính vào ITPM.
+- **D.** Hạ `max_tokens`, vì ITPM tính cả số token output đã đặt trước.
+
+<details><summary>Đáp án</summary>
+
+**C.** Phần lặp lại chiếm gần hết input. Đọc nó từ cache thì chỉ câu hỏi mới tính vào giới hạn.
+
+Bẫy: Hạn mức tính cho cả **tổ chức**, thêm key không thêm gì. Nội dung file vẫn là input ở mỗi request.
+
+**Ví dụ:**
+
+```python
+system = [{
+    "type": "text", "text": DANH_MUC,            # 60.000 token, giống nhau ở mọi request
+    "cache_control": {"type": "ephemeral"},
+}]
+r = client.messages.create(model=MODEL, max_tokens=500, system=system, messages=messages)
+
+# Chỉ hai số này tính vào giới hạn token vào mỗi phút:
+tinh_vao_han_muc = r.usage.input_tokens + r.usage.cache_creation_input_tokens
+khong_tinh = r.usage.cache_read_input_tokens     # từ request thứ hai: khoảng 60.000
+```
+
+Chủ đề: Rate limit
+</details>
+
+### Câu 39
+
+App tư vấn tâm lý lưu lịch sử ở backend. Trình duyệt gửi `ma_hoi_thoai` cùng tin nhắn mới. Một người đổi mã trong địa chỉ trang và đọc được cuộc trò chuyện của người khác. Cách sửa trực tiếp nhất?
+
+- **A.** Trước khi nạp lịch sử, kiểm tra cuộc hội thoại có thuộc người đang đăng nhập.
+- **B.** Dặn Claude hỏi lại tên người dùng trước khi nhắc tới nội dung cũ.
+- **C.** Đổi mã hội thoại từ số tăng dần sang UUID, để không ai đoán được mã của người khác.
+- **D.** Mã hoá lịch sử trong database, để người ngoài không đọc được nội dung.
+
+<details><summary>Đáp án</summary>
+
+**A.** Đăng nhập cho biết **là ai**, còn quyền xem phải được kiểm tra ở từng cuộc hội thoại.
+
+Bẫy: UUID khó đoán nhưng vẫn lộ qua link chia sẻ, log hay ảnh chụp màn hình. Backend giải mã giúp thì mã hoá cũng không chặn được gì.
+
+**Ví dụ:**
+
+```python
+def nap_lich_su(nguoi_dung_id, ma_hoi_thoai):    # nguoi_dung_id lấy từ phiên đăng nhập
+    hoi_thoai = db.lay_hoi_thoai(ma_hoi_thoai)
+    if hoi_thoai is None or hoi_thoai.chu_so_huu != nguoi_dung_id:
+        raise PermissionError("không tìm thấy")  # không nói rõ là có tồn tại hay không
+    return hoi_thoai.messages
+```
+
+Chủ đề: Ranh giới ứng dụng
+</details>
+
+### Câu 40
+
+Bot tra cứu thư viện chạy ba tháng nay. Dashboard toàn HTTP 200 và độ trễ ổn định, nhưng thủ thư nói câu trả lời kém dần, và độc giả giờ hỏi khác hẳn lúc đầu. Đội chỉ có điểm chấm hồi ra mắt. Nên thêm gì?
+
+- **A.** Chạy lại bộ eval ban đầu mỗi tối, giữ nguyên các câu hỏi cũ và ngưỡng điểm cũ.
+- **B.** Cảnh báo khi tỷ lệ HTTP 5xx vượt 1% trong vòng năm phút.
+- **C.** Tăng thời gian lưu log từ 30 ngày lên 180 ngày.
+- **D.** Mỗi ngày chấm một mẫu hội thoại thật theo rubric, rồi so với điểm lúc ra mắt.
+
+<details><summary>Đáp án</summary>
+
+**D.** Muốn thấy chất lượng giảm thì phải đo **chất lượng** trên **dữ liệu thật**, theo thời gian.
+
+Bẫy: Bộ eval cũ có thể vẫn đạt, vì nó không chứa kiểu câu hỏi mới. HTTP 200 chỉ nói request chạy xong.
+
+**Ví dụ:**
+
+```python
+def cham_hang_ngay(hoi_thoai_hom_qua, baseline):
+    mau = random.sample(hoi_thoai_hom_qua, k=min(50, len(hoi_thoai_hom_qua)))
+    diem = sum(cham_theo_rubric(h) for h in mau) / len(mau)
+    ghi_so_do("chat_luong", diem)                # vẽ theo ngày để thấy xu hướng
+    if diem < baseline - 0.05:
+        bao_dong(f"Chất lượng {diem:.2f}, mốc là {baseline:.2f}")
+```
+
+Chủ đề: Vòng đời và phát hành
+</details>
+
+### Câu 41
+
+App kiểm định gửi ảnh vỉ mạch 6000×4000 pixel và xin toạ độ vết nứt. Claude mô tả đúng vết nứt, nhưng khung vẽ trên ảnh gốc luôn lệch về góc trên bên trái. Cách sửa trực tiếp nhất?
+
+- **A.** Gửi ảnh qua Files API bằng `file_id`, để Claude nhận được ảnh ở kích thước gốc.
+- **B.** Tự thu nhỏ ảnh trước khi gửi, rồi quy đổi toạ độ về kích thước ảnh gốc.
+- **C.** Cộng thêm một khoảng cố định vào mọi toạ độ mà Claude trả về.
+- **D.** Thêm vào prompt: "hãy trả toạ độ chính xác theo từng pixel".
+
+<details><summary>Đáp án</summary>
+
+**B.** Ảnh lớn bị thu nhỏ trước khi model xem, và toạ độ tính theo ảnh **đã thu nhỏ**. Tự thu nhỏ thì bạn biết chính xác tỷ lệ.
+
+Bẫy: Độ lệch tăng dần theo vị trí nên cộng một số cố định không khớp. Files API chỉ đổi cách tải ảnh, không đổi kích thước model xem.
+
+**Ví dụ:**
+
+```python
+from PIL import Image
+
+CANH_DAI = 1500                                  # nhỏ hơn mức mà API bắt đầu tự thu nhỏ
+
+anh = Image.open("vi_mach.png")                  # 6000 x 4000
+ty_le = max(anh.size) / CANH_DAI                 # 4.0
+nho = anh.resize((round(anh.width / ty_le), round(anh.height / ty_le)))
+
+x, y = hoi_toa_do(nho)                           # Claude trả toạ độ theo ảnh nhỏ
+x_goc, y_goc = x * ty_le, y * ty_le              # đổi về ảnh gốc để vẽ khung
+```
+
+Chủ đề: File và ảnh
+</details>
+
+### Câu 42
+
+Dịch vụ dịch phụ đề đang chạy 10 request mỗi phút, tối nay bật 3.000 việc cùng một lúc. Rất nhiều 429 xuất hiện, dù số token vẫn dưới hạn mức của tổ chức. Cách sửa nào đúng nhất?
+
+- **A.** Gửi lại ngay khi gặp 429, vì tổng token vẫn chưa chạm hạn mức.
+- **B.** Nâng `max_retries` của SDK lên 20 và giữ nguyên cách gửi.
+- **C.** Giới hạn số request chạy cùng lúc, và nâng tải lên từng nấc.
+- **D.** Bật streaming cho mọi request, để mỗi request kết thúc sớm hơn.
+
+<details><summary>Đáp án</summary>
+
+**C.** Tăng tải quá đột ngột cũng bị chặn, dù chưa chạm hạn mức (*ramp limit*). Semaphore giữ số request đang bay, rồi tăng dần.
+
+Bẫy: Gửi lại ngay hoặc retry nhiều hơn làm đợt tăng tải càng dốc.
+
+**Ví dụ:**
+
+```python
+async def chay_theo_nac(cac_viec, cac_nac=(5, 10, 20, 40)):
+    ket_qua, vi_tri = [], 0
+    for i, cung_luc in enumerate(cac_nac):
+        cong = asyncio.Semaphore(cung_luc)       # số request đang bay, tăng dần từng nấc
+
+        async def dich(viec, cong=cong):
+            async with cong:
+                return await goi_claude(viec)
+
+        het = i == len(cac_nac) - 1
+        nhom = cac_viec[vi_tri:] if het else cac_viec[vi_tri:vi_tri + cung_luc * 10]
+        ket_qua += await asyncio.gather(*(dich(v) for v in nhom))
+        vi_tri += len(nhom)
+        if not het:
+            await asyncio.sleep(60)              # mỗi phút lên một nấc
+    return ket_qua
+```
+
+Chủ đề: Rate limit
+</details>
+
+### Câu 43
+
+Hãng bay có prompt mới cho bot đổi vé. Eval offline đã đạt. Đội cần biết khách thật phản ứng thế nào, nhưng nếu bản mới tệ thì chỉ được ảnh hưởng rất ít người. Cách phát hành nào phù hợp?
+
+- **A.** Cho mọi khách dùng bản mới vào lúc 2 giờ sáng, khi ít người đổi vé nhất.
+- **B.** Cho 2% khách dùng bản mới, và tự quay lui khi số đo vượt ngưỡng đã định.
+- **C.** Chạy lại eval offline ba lần, rồi phát hành cho tất cả nếu điểm ổn định.
+- **D.** Chạy bản mới song song với bản cũ, chỉ ghi lại và không cho khách thấy.
+
+<details><summary>Đáp án</summary>
+
+**B.** Đây là **canary**: có phản ứng thật, phạm vi nhỏ, và lối thoát chuẩn bị trước.
+
+Bẫy: Chạy ngầm (shadow) là an toàn nhất, nhưng khách không thấy câu trả lời nên không có phản ứng nào để đo.
+
+**Ví dụ:**
+
+```python
+import hashlib
+
+def chon_ban(khach_id):
+    so = int(hashlib.sha256(khach_id.encode()).hexdigest(), 16) % 100
+    return "doi-ve@8" if so < 2 else "doi-ve@7"  # 2% khách, mỗi khách luôn gặp một bản
+
+def nen_quay_lui(moi, cu):                       # ngưỡng chốt TRƯỚC khi phát hành
+    return moi["ty_le_loi"] > cu["ty_le_loi"] + 0.02 or moi["chuyen_nguoi"] > 0.15
+```
+
+Chủ đề: Vòng đời và phát hành
+</details>
+
+### Câu 44
+
+Một project trên claude.ai trả lời rất đúng về quy chế công ty. Dev gọi API với cùng model và cùng câu hỏi, chỉ gửi mỗi câu hỏi, và nhận câu trả lời chung chung. Vì sao, và sửa thế nào?
+
+- **A.** Chỉ dẫn và tài liệu của project không theo sang API; app phải tự gửi chúng.
+- **B.** API cần mã project trong `metadata` thì mới nạp được tài liệu đã lưu.
+- **C.** API chạy một bản model yếu hơn trên claude.ai; phải chuyển sang model lớn hơn.
+- **D.** API mặc định trả lời ngắn; phải tăng `max_tokens` để có đủ chi tiết.
+
+<details><summary>Đáp án</summary>
+
+**A.** Messages API chỉ biết những gì nằm trong request. Đưa chỉ dẫn vào `system`, tài liệu vào `messages`, tool vào `tools`.
+
+Bẫy: `metadata` không nạp thứ gì vào context. Câu trả lời chung chung vì thiếu tài liệu, không vì bị cắt.
+
+**Ví dụ:**
+
+```python
+# SAI: chỉ có câu hỏi, Claude không hề biết quy chế
+client.messages.create(model=MODEL, max_tokens=1000,
+                       messages=[{"role": "user", "content": cau_hoi}])
+
+# ĐÚNG: tự gửi những gì project đang có
+client.messages.create(
+    model=MODEL, max_tokens=1000,
+    system=CHI_DAN_CUA_PROJECT,
+    messages=[{"role": "user", "content": [
+        {"type": "document", "source": {"type": "file", "file_id": QUY_CHE_ID}},
+        {"type": "text", "text": cau_hoi},
+    ]}],
+)
+```
+
+Chủ đề: Nền tảng và dữ liệu
+</details>
+
+### Câu 45
+
+Báo cáo sự cố phải luôn có đủ bốn mục: diễn biến, nguyên nhân, ảnh hưởng, cách khắc phục. Schema hiện là mảng `muc` gồm các object `ten` và `noi_dung`. Thỉnh thoảng báo cáo chỉ có ba mục. Sửa schema thế nào?
+
+- **A.** Thay mảng bằng bốn trường chuỗi bắt buộc, mỗi mục một trường.
+- **B.** Giữ mảng, và ghi "phải đủ bốn mục" vào `description`.
+- **C.** Giữ mảng, và thêm `minItems: 4` để API ép mảng có đủ bốn phần tử.
+- **D.** Giữ mảng, và thêm trường `so_muc` để Claude tự đếm.
+
+<details><summary>Đáp án</summary>
+
+**A.** Tên trường nằm trong `required` thì output không thể thiếu. Mảng thì không nói được phần tử nào phải có mặt.
+
+Bẫy: `minItems` chỉ nhận 0 hoặc 1. Kể cả khi đủ bốn phần tử, vẫn có thể trùng một mục và thiếu mục khác.
+
+**Ví dụ:**
+
+```python
+class BaoCao(BaseModel):
+    dien_bien: str                               # bốn trường đều bắt buộc
+    nguyen_nhan: str
+    anh_huong: str
+    khac_phuc: str
+
+r = client.messages.parse(
+    model=MODEL, max_tokens=4000, messages=messages, output_format=BaoCao,
+)
+bao_cao = r.parsed_output
+```
+
+Chủ đề: Schema
+</details>
+
+### Câu 46
+
+Giám đốc khách sạn yêu cầu: "Trợ lý đặt phòng phải trả lời nhanh, kể cả dịp lễ". Đội sắp chọn model và thiết kế. Nên biến yêu cầu này thành gì trước?
+
+- **A.** Tên model nhanh nhất hiện có, ghi thẳng vào tài liệu yêu cầu.
+- **B.** Số token mỗi giây mà nhà cung cấp công bố cho từng model.
+- **C.** Thời gian tới chữ đầu và tới khi xong ở p95, đo ở mức tải cao điểm.
+- **D.** Thời gian phản hồi trung bình của một ngày thường, đo trên môi trường thử.
+
+<details><summary>Đáp án</summary>
+
+**C.** Yêu cầu hạ tầng phải đo được: nhanh **ở điểm nào**, cho **bao nhiêu phần** người dùng, dưới **tải nào**.
+
+Bẫy: Số trung bình che mất nhóm khách chờ lâu nhất, và ngày thường không nói gì về dịp lễ.
+
+**Ví dụ:**
+
+```python
+YEU_CAU = {                                      # đo được, nên kiểm tra được
+    "chu_dau_p95_giay": 1.5,
+    "xong_p95_giay": 8.0,
+    "nguoi_dung_cung_luc": 300,                  # mức tải dịp lễ, không phải ngày thường
+}
+
+def p95(cac_so):
+    xep = sorted(cac_so)
+    return xep[int(0.95 * (len(xep) - 1))]
+
+dat = p95(do_chu_dau(so_nguoi=YEU_CAU["nguoi_dung_cung_luc"])) <= YEU_CAU["chu_dau_p95_giay"]
+```
+
+Chủ đề: Vòng đời và phát hành
+</details>
+
+### Câu 47
+
+Phòng pháp chế cần so ba bản hợp đồng PDF và biết mỗi điểm khác nằm ở bản nào, trang nào. Hiện app ghép ba file thành một PDF 90 trang, và Claude hay gán nhầm bản. Cách sửa nào tốt nhất?
+
+- **A.** Giữ một PDF đã ghép, và dặn Claude ghi tên bản hợp đồng ở mỗi ý.
+- **B.** Chuyển ba file thành ảnh từng trang, gửi 90 khối `image` theo thứ tự.
+- **C.** Mỗi hợp đồng một khối `document` có `title`, bật citations, cùng một request.
+- **D.** Mỗi hợp đồng một request riêng có bật citations, rồi ghép ba câu trả lời lại.
+
+<details><summary>Đáp án</summary>
+
+**C.** Khối riêng có tên giữ rõ ranh giới giữa ba bản, và citations trả về tài liệu kèm số trang.
+
+Bẫy: Ba request riêng thì không lần nào Claude thấy cả ba bản để so.
+
+**Ví dụ:**
+
+```python
+def khoi_tai_lieu(ten, file_id):
+    return {
+        "type": "document", "title": ten,        # tên này xuất hiện trong trích dẫn
+        "source": {"type": "file", "file_id": file_id},
+        "citations": {"enabled": True},
+    }
+
+content = [khoi_tai_lieu(ten, fid) for ten, fid in ba_hop_dong.items()]
+content.append({"type": "text", "text": "Liệt kê các điều khoản khác nhau giữa ba bản."})
+```
+
+Chủ đề: File và ảnh
+</details>
+
+### Câu 48
+
+Đội sửa prompt để output trả thêm trường `muc_do`, và đổi `ngay` từ `31/12/2026` sang `2026-12-31`. Output này được app di động, một báo cáo Excel và hệ thống của đội kế toán đọc. Làm gì trước khi phát hành?
+
+- **A.** Phát hành cho app di động trước, vì đó là nơi duy nhất người dùng nhìn thấy.
+- **B.** Phát hành rồi theo dõi log lỗi, nơi nào hỏng thì đội đó tự báo lại.
+- **C.** Chạy eval chất lượng câu chữ, vì định dạng ngày không ảnh hưởng nội dung.
+- **D.** Kiểm tra từng nơi đang đọc output với định dạng mới, và sửa nơi bị hỏng.
+
+<details><summary>Đáp án</summary>
+
+**D.** Định dạng output là **hợp đồng** với mọi bên đọc nó. Đổi hợp đồng thì phải biết ai đang dựa vào.
+
+Bẫy: Báo cáo Excel có thể không báo lỗi mà chỉ âm thầm sai cột, nên chờ log lỗi là không đủ.
+
+**Ví dụ:**
+
+```python
+NOI_DOC_OUTPUT = {                               # danh sách mọi bên đang đọc output
+    "app di động": doc_cho_app,
+    "báo cáo Excel": doc_cho_excel,
+    "kế toán": doc_cho_ke_toan,
+}
+mau_moi = {"ma": "SC-12", "ngay": "2026-12-31", "muc_do": "cao"}
+
+for ten, ham_doc in NOI_DOC_OUTPUT.items():      # chạy trước khi phát hành
+    try:
+        ham_doc(mau_moi)
+    except Exception as loi:
+        print("HỎNG:", ten, loi)
+```
+
+Chủ đề: Vòng đời và phát hành
+</details>
+
+### Câu 49
+
+App soạn đề thi dùng Messages API với Files API, Message Batches và web search. Công ty muốn chuyển sang Claude trong Amazon Bedrock. Đội mới đổi client và model ID trên máy thử. **Chọn hai** việc phải làm trước khi chuyển thật.
+
+- **A.** Chạy lại bộ eval trên bản Bedrock, so với kết quả hiện tại.
+- **B.** Dịch prompt sang định dạng riêng mà Bedrock yêu cầu.
+- **C.** Đối chiếu từng tính năng đang dùng với danh sách Bedrock hỗ trợ, làm phần thay thế.
+- **D.** Bỏ cache và thinking, vì Bedrock không có hai tính năng này.
+- **E.** Tải lại mọi file lên Files API của Bedrock để có `file_id` mới.
+
+<details><summary>Đáp án</summary>
+
+**A và C.** Files API, Message Batches và web search đều **không có** ở đó, nên phải có đường thay thế. Hạ tầng đổi thì đo lại.
+
+Bẫy: Phần Messages, prompt caching và thinking vẫn dùng được. Không có Files API nào trên Bedrock để tải lên.
+
+**Ví dụ:**
+
+```python
+from anthropic import AnthropicBedrockMantle
+
+bedrock = AnthropicBedrockMantle(aws_region="us-east-1")     # đăng nhập bằng quyền AWS
+MODEL_BEDROCK = "anthropic.claude-opus-5-5"                  # có tiền tố "anthropic."
+
+THAY_THE = {                                     # tính năng đang dùng mà Bedrock không có
+    "Files API": "gửi PDF bằng base64 trong request",
+    "Message Batches": "hàng đợi và worker của mình",
+    "web search": "client tool gọi dịch vụ tìm kiếm của mình",
+}
+diem = {ten: chay_eval(c, m) for ten, c, m in (
+    ("hien_tai", client, MODEL), ("bedrock", bedrock, MODEL_BEDROCK))}
+```
+
+Chủ đề: Nền tảng và dữ liệu
+</details>
+
+### Câu 50
+
+Lúc 22 giờ ngày 27, mọi request bắt đầu trả 429. Response không có `retry-after`, và `error.details.error_code` là `enforced_spend_limit_reached`. Worker cứ backoff rồi gửi lại suốt đêm. Worker nên làm gì?
+
+- **A.** Giữ backoff, và cộng thêm jitter để các worker không gửi cùng lúc.
+- **B.** Giữ backoff, và nâng thời gian chờ tối đa từ 1 phút lên 10 phút mỗi lần.
+- **C.** Chuyển sang API key khác trong cùng tổ chức, rồi gửi lại ngay.
+- **D.** Ngừng gửi lại, tạm dừng hàng đợi và báo cho người phụ trách ngân sách.
+
+<details><summary>Đáp án</summary>
+
+**D.** Mã này nghĩa là đã hết **trần chi tiêu của tháng**. Chờ vài phút không đổi được gì, phải có người nâng trần hoặc đợi sang tháng.
+
+Bẫy: Cùng là 429 nhưng khác bệnh. Hết hạn mức phút thì có `retry-after`, và khi đó backoff mới đúng.
+
+**Ví dụ:**
+
+```python
+def la_het_tran_chi_tieu(loi):
+    chi_tiet = (loi.body or {}).get("error", {}).get("details") or {}
+    return chi_tiet.get("error_code") == "enforced_spend_limit_reached"
+
+try:
+    r = client.messages.create(model=MODEL, max_tokens=500, messages=messages)
+except anthropic.RateLimitError as loi:
+    if la_het_tran_chi_tieu(loi):
+        hang_doi.tam_dung()                      # chờ vài phút không giúp gì
+        bao_nguoi_phu_trach("Hết trần chi tiêu tháng", loi.request_id)
+    else:
+        gui_lai_sau(float(loi.response.headers.get("retry-after", 5)))
+```
+
+Chủ đề: Rate limit
+</details>
+
+### Câu 51
+
+Trang hồ sơ của phòng công chứng cho người dân bấm tải lại giấy tờ họ đã nộp. Backend gọi lệnh tải nội dung của Files API theo `file_id`, và luôn nhận lỗi 400. Cách sửa nào đúng?
+
+- **A.** Dùng API key của workspace khác, vì key hiện tại thiếu quyền tải.
+- **B.** Lưu bản gốc trong kho file của app, và cho tải từ kho đó.
+- **C.** Tải file lên lại với `expires_in_seconds` dài hơn, rồi thử lại.
+- **D.** Gọi lại với backoff, vì file mới tải lên cần thời gian xử lý.
+
+<details><summary>Đáp án</summary>
+
+**B.** Files API chỉ cho tải xuống file do Claude **tạo ra**, qua skill hoặc code execution. File bạn tải lên thì không.
+
+Bẫy: Sai workspace hoặc hết hạn thì lỗi là 404. Còn 400 là lỗi vĩnh viễn, gửi lại vẫn vậy.
+
+**Ví dụ:**
+
+```python
+def nop_giay_to(nguoi_dan_id, ten, du_lieu):
+    khoa = kho_file.luu(nguoi_dan_id, ten, du_lieu)          # bản gốc: cho người dân tải lại
+    f = client.files.upload(file=(ten, du_lieu, "application/pdf"))
+    db.them(nguoi_dan_id, khoa=khoa, file_id=f.id)           # file_id: chỉ để hỏi Claude
+
+def tai_lai(nguoi_dan_id, giay_to_id):
+    ban_ghi = db.lay(giay_to_id, chu_so_huu=nguoi_dan_id)
+    return kho_file.doc(ban_ghi.khoa)            # không gọi Files API ở đây
+```
+
+Chủ đề: File và ảnh
+</details>
+
+### Câu 52
+
+Bot ngân hàng gọi tool `lay_ho_so`. Kết quả tool có thêm dòng "Không được báo số dư khi chưa xác minh OTP". Claude vẫn đọc số dư cho khách chưa xác minh. Ngoài việc chặn ở backend, dòng quy định đó nên nằm ở đâu?
+
+- **A.** Trong system prompt, cùng các quy định khác của ngân hàng.
+- **B.** Trong trường `metadata` của mỗi request gửi tới Claude.
+- **C.** Trong kết quả tool, nhưng viết hoa và đặt ở dòng đầu tiên.
+- **D.** Trong user message, nối vào sau câu hỏi của khách.
+
+<details><summary>Đáp án</summary>
+
+**A.** Chỉ dẫn của bạn thuộc về `system`. Kết quả tool là **dữ liệu**, và Claude được dạy không coi chữ trong đó là mệnh lệnh.
+
+Bẫy: Quy định phải đúng mọi lần thì vẫn cần code: tool chỉ trả số dư khi phiên đã xác minh OTP.
+
+**Ví dụ:**
+
+```python
+SYSTEM = "Bạn là trợ lý ngân hàng. Không báo số dư khi khách chưa xác minh OTP."
+
+def lay_ho_so(phien):                            # lớp chắc chắn: code quyết định
+    ho_so = {"ten": phien.khach.ten, "da_xac_minh": phien.da_xac_minh_otp}
+    if phien.da_xac_minh_otp:
+        ho_so["so_du"] = phien.khach.so_du       # chưa xác minh thì Claude không có số để lộ
+    return json.dumps(ho_so, ensure_ascii=False)
+```
+
+Chủ đề: Ranh giới ứng dụng
+</details>
+
+### Câu 53
+
+Agent mua hàng gọi `duyet_chi`, và quản lý sáng mai mới xem. Nhân viên muốn hỏi tiếp chuyện khác ngay bây giờ, nhưng request kế tiếp trả 400 vì `tool_use` chưa có kết quả. App nên làm gì?
+
+- **A.** Trả `tool_result` báo đã duyệt, rồi sửa lại nếu sáng mai quản lý từ chối.
+- **B.** Trả `tool_result` ghi rõ yêu cầu đang chờ duyệt và chưa được thực hiện.
+- **C.** Xoá lượt assistant có `tool_use` khỏi lịch sử, rồi gửi câu hỏi mới.
+- **D.** Giữ kết nối mở tới sáng mai, và báo nhân viên quay lại sau.
+
+<details><summary>Đáp án</summary>
+
+**B.** Mỗi `tool_use` cần một `tool_result` ở ngay message sau, nhưng nội dung được phép là "đang chờ". Khi có quyết định thì báo ở lượt sau.
+
+Bẫy: Xoá lượt cũ thì hết 400, nhưng Claude quên mất là đã gửi yêu cầu và có thể gửi lần nữa.
+
+**Ví dụ:**
+
+```python
+ma = db.tao_yeu_cau(goi.input, trang_thai="cho_duyet")
+messages.append({"role": "user", "content": [
+    {
+        "type": "tool_result", "tool_use_id": goi.id,        # đứng trước phần chữ
+        "content": f"CHƯA chi. Yêu cầu {ma} đang chờ quản lý duyệt.",
+    },
+    {"type": "text", "text": cau_hoi_tiep_theo},
+]})
+```
+
+Chủ đề: Tool use
+</details>
+
+### Câu 54
+
+Công ty ngừng app phân tích hợp đồng. Khách đã chuyển sang hệ thống mới và giao diện đã tắt. App từng tải hàng nghìn hợp đồng lên Files API, không đặt hạn. **Chọn hai** việc còn phải làm.
+
+- **A.** Thu hồi API key mà app đã dùng.
+- **B.** Hạ `max_tokens` của app về 0 để không phát sinh chi phí.
+- **C.** Chờ 30 ngày để Files API tự xoá các hợp đồng.
+- **D.** Gửi một request báo cho Claude rằng app đã ngừng.
+- **E.** Liệt kê và xoá các file của app trên Files API.
+
+<details><summary>Đáp án</summary>
+
+**A và E.** File không đặt hạn thì sống tới khi có người xoá, và key còn hiệu lực thì ai cầm cũng dùng được.
+
+Bẫy: Con số 30 ngày là thời gian metadata còn hiện **sau khi** file hết hạn. Ở đây file không có hạn nào.
+
+**Ví dụ:**
+
+```python
+for f in client.files.list():                    # tự lật hết các trang
+    if f.filename.startswith("hop-dong-"):       # workspace dùng chung thì phải lọc kỹ
+        client.files.delete(f.id)                # xoá rồi không lấy lại được
+
+# Việc thứ hai làm trong Claude Console: thu hồi API key của app này.
+```
+
+Chủ đề: Vòng đời và phát hành
+</details>
+
+## Phần 4: câu 55 đến 60
+
+### Câu 55
+
+Bot nhà mạng cần biết khách dùng gói nào để tư vấn. Dev gửi `metadata={"user_id": "u-771-Data90"}`. Request chạy bình thường, nhưng bot vẫn hỏi khách đang dùng gói gì. Nên đặt tên gói ở đâu?
+
+- **A.** Trong nội dung prompt, do backend lấy từ tài khoản đang đăng nhập.
+- **B.** Trong `metadata.user_id`, viết đầy đủ `goi_cuoc=Data90`.
+- **C.** Trong header HTTP riêng, ví dụ `x-goi-cuoc: Data90`.
+- **D.** Trong tên model, để Claude nhận ra nhóm khách hàng.
+
+<details><summary>Đáp án</summary>
+
+**A.** Model chỉ đọc `system`, `messages` và `tools`. Thứ muốn nó dùng thì phải nằm trong đó.
+
+Bẫy: `user_id` chỉ giúp Anthropic phát hiện lạm dụng, model không nhìn thấy, viết đầy đủ tới đâu cũng vậy.
+
+**Ví dụ:**
+
+```python
+goi = db.goi_cuoc(phien.khach_id)                # từ tài khoản đang đăng nhập
+
+client.messages.create(
+    model=MODEL, max_tokens=800,
+    system=f"Bạn tư vấn gói cước. Khách đang dùng gói: {goi}.",      # model đọc được
+    metadata={"user_id": phien.ma_bam},          # chỉ để phát hiện lạm dụng, model không thấy
+    messages=messages,
+)
+```
+
+Chủ đề: Ranh giới ứng dụng
+</details>
+
+### Câu 56
+
+Trợ lý nội bộ bật `web_fetch` để đọc wiki tại `https://wiki.noibo.local`, chỉ vào được qua VPN. Địa chỉ đã có trong tin nhắn của người dùng, nhưng lần nào cũng không tải được trang. Cách nào đúng?
+
+- **A.** Thêm `wiki.noibo.local` vào `allowed_domains` của `web_fetch`.
+- **B.** Chuyển địa chỉ wiki từ tin nhắn người dùng sang system prompt.
+- **C.** Bật thêm `web_search`, để Claude tự tìm bản công khai của trang đó.
+- **D.** Viết client tool để backend trong mạng công ty tải trang rồi trả nội dung.
+
+<details><summary>Đáp án</summary>
+
+**D.** `web_fetch` chạy trên máy chủ của Anthropic, không ở trong VPN của bạn. Code chạy trong mạng công ty mới tới được wiki.
+
+Bẫy: `allowed_domains` thu hẹp nơi được phép vào, không mở đường mạng.
+
+**Ví dụ:**
+
+```python
+import requests
+from urllib.parse import urlparse
+
+tools = [{
+    "name": "doc_wiki",
+    "description": "Đọc một trang wiki nội bộ theo địa chỉ https://wiki.noibo.local/...",
+    "input_schema": {"type": "object", "properties": {"url": {"type": "string"}},
+                     "required": ["url"], "additionalProperties": False},
+}]
+
+def doc_wiki(url):                               # chạy trên backend, nằm trong VPN
+    phan = urlparse(url)
+    if (phan.scheme, phan.netloc) != ("https", "wiki.noibo.local"):  # đừng để model đi lung tung
+        return "Chỉ đọc được trang của wiki nội bộ."
+    return requests.get(url, timeout=20).text[:20_000]
+```
+
+Chủ đề: Tool use
+</details>
+
+### Câu 57
+
+Viện lưu trữ muốn hỏi đáp trên một cuốn biên niên sử PDF dài 1.400 trang có chữ rõ. Request bị từ chối vì quá nhiều trang. Cách nào phù hợp nhất?
+
+- **A.** Tải cả cuốn lên Files API, vì giới hạn trang chỉ áp cho base64.
+- **B.** Đặt breakpoint sau tài liệu, để các trang đã cache không bị đếm.
+- **C.** Nén PDF cho nhẹ đi một nửa, giữ nguyên đủ 1.400 trang.
+- **D.** Chia theo chương, hỏi trên từng phần, rồi gộp các kết quả.
+
+<details><summary>Đáp án</summary>
+
+**D.** Mỗi request có giới hạn số trang (600 với model có cửa sổ 1 triệu token). Chia theo chương giữ các ý liên quan ở cạnh nhau.
+
+Bẫy: Giới hạn trang và giới hạn dung lượng là hai chuyện. File nhẹ hơn mà vẫn đủ 1.400 trang thì vẫn quá.
+
+**Ví dụ:**
+
+```python
+from pypdf import PdfReader, PdfWriter
+
+def cat_trang(duong_dan, dau, cuoi, ra):         # trang đếm từ 1
+    doc, ghi = PdfReader(duong_dan), PdfWriter()
+    for trang in doc.pages[dau - 1:cuoi]:
+        ghi.add_page(trang)
+    ghi.write(ra)
+
+phan = []
+for ten, dau, cuoi in CAC_CHUONG:                # ví dụ ("Chương 1", 1, 180)
+    cat_trang("bien_nien_su.pdf", dau, cuoi, f"{ten}.pdf")
+    phan.append(f"{ten}: {hoi_tren_pdf(f'{ten}.pdf', cau_hoi)}")
+ket_luan = hoi_claude("Gộp các ý sau, giữ tên chương:\n" + "\n".join(phan))
+```
+
+Chủ đề: File và ảnh
+</details>
+
+### Câu 58
+
+Khách hàng tại Mỹ yêu cầu mọi lần chạy model diễn ra ở Mỹ, và kiểm toán viên cần bằng chứng cho **từng** request. App dùng Claude API với model mới. Cách nào đáp ứng cả hai?
+
+- **A.** Thuê máy chủ backend ở Mỹ, và lưu địa chỉ IP của mỗi request.
+- **B.** Ghi vào system prompt "chỉ xử lý tại Mỹ", và lưu câu trả lời.
+- **C.** Đặt `inference_geo: "us"`, và lưu `usage.inference_geo` của mỗi response.
+- **D.** Đặt `inference_geo: "us"`, và lưu ảnh chụp trang cài đặt workspace.
+
+<details><summary>Đáp án</summary>
+
+**C.** Tham số quyết định nơi chạy, còn trường trong `usage` cho biết request đó **đã** chạy ở đâu.
+
+Bẫy: Ảnh chụp cài đặt chứng minh ý định, không chứng minh từng request. Backend ở Mỹ không quyết định nơi chạy model.
+
+**Ví dụ:**
+
+```python
+r = client.messages.create(
+    model=MODEL, max_tokens=1000, messages=messages,
+    inference_geo="us",                          # nơi model chạy
+)
+nhat_ky.ghi({
+    "request_id": r._request_id,
+    "noi_chay": r.usage.inference_geo,           # bằng chứng cho đúng request này
+})
+```
+
+Chủ đề: Nền tảng và dữ liệu
+</details>
+
+### Câu 59
+
+Trợ lý mua sắm có tool `dat_hang`. Bot hỏi "Bạn muốn đặt chứ?", khách nhắn "ừ để xem đã", và Claude đặt luôn đơn 12 triệu. Cách nào chắc chắn nhất để chỉ đặt khi khách thật sự đồng ý?
+
+- **A.** Cho một model thứ hai đọc câu trả lời của khách và chấm mức độ đồng ý trước khi đặt.
+- **B.** Claude chỉ tạo đơn nháp, còn backend đặt hàng khi khách bấm nút Xác nhận.
+- **C.** Dặn Claude chỉ đặt hàng khi khách trả lời đúng hai chữ "đồng ý".
+- **D.** Cho khách huỷ đơn miễn phí trong 30 phút sau khi Claude đặt.
+
+<details><summary>Đáp án</summary>
+
+**B.** Nút bấm là tín hiệu rõ ràng, và code của bạn là thứ duy nhất đặt được hàng.
+
+Bẫy: Hai cách đầu vẫn để model đoán ý. Cho huỷ là chữa sau khi việc đã xảy ra.
+
+**Ví dụ:**
+
+```python
+def tool_tao_nhap(phien, san_pham, so_luong):    # tool duy nhất Claude gọi được
+    nhap = db.tao_nhap(phien.khach_id, san_pham, so_luong)
+    hien_nut_xac_nhan(phien, nhap.id)
+    return "Đã tạo đơn nháp, CHƯA đặt. Mời khách kiểm tra và bấm Xác nhận."
+
+def khi_bam_xac_nhan(phien, nhap_id):            # do trình duyệt gọi, không qua Claude
+    nhap = db.lay_nhap(nhap_id, chu_so_huu=phien.khach_id)
+    kho_hang.dat(nhap, idempotency_key=f"dat-{nhap.id}")
+```
+
+Chủ đề: Ranh giới ứng dụng
+</details>
+
+### Câu 60
+
+Một prompt được dán tay từ staging sang production, và production lỗi vì thiếu một dòng. Khi quay lui, đội không chắc bản cũ trông thế nào. Cách nào chữa cả hai chuyện?
+
+- **A.** Mỗi bản prompt có số phiên bản và không sửa được; production trỏ tới số đã qua staging.
+- **B.** Lưu bản cũ vào file `prompt_backup.txt` trên máy chủ, trước mỗi lần dán đè lên production.
+- **C.** Cho staging và production dùng chung một ô prompt, sửa một nơi là đổi cả hai.
+- **D.** Hai người cùng dán và so lại từng dòng trước khi bấm lưu trên production.
+
+<details><summary>Đáp án</summary>
+
+**A.** Đúng bản đã thử là bản chạy thật, và quay lui chỉ là trỏ về số cũ.
+
+Bẫy: Dùng chung một ô thì bản đang thử chạm thẳng vào khách. File backup bị ghi đè ở lần sau.
+
+**Ví dụ:**
+
+```python
+# prompts/ho-tro@12.txt, ho-tro@13.txt ...       mỗi bản một file, không bao giờ sửa lại
+DANG_PHAT_HANH = {"staging": "ho-tro@13", "production": "ho-tro@12"}
+
+def lay_prompt(moi_truong):
+    ban = DANG_PHAT_HANH[moi_truong]
+    return ban, Path(f"prompts/{ban}.txt").read_text(encoding="utf-8")
+
+DANG_PHAT_HANH["production"] = "ho-tro@13"       # phát hành đúng bản staging đã thử
+DANG_PHAT_HANH["production"] = "ho-tro@12"       # quay lui: chỉ đổi con trỏ
+```
+
+Chủ đề: Vòng đời và phát hành
+</details>
+
 ---
 
 ## Bảng đáp án
@@ -1288,7 +2074,9 @@ Chủ đề: Streaming
 | 1–10 | A | B | C | D | A | A | C | D | BC | B |
 | 11–20 | A | CE | AE | A | AC | AD | D | B | C | B |
 | 21–30 | C | B | D | B | CD | B | C | D | A | D |
-| 31–36 | C | A | D | A | C | B |  |  |  |  |
+| 31–40 | C | A | D | A | C | B | B | C | A | D |
+| 41–50 | B | C | B | A | A | C | C | D | AC | D |
+| 51–60 | B | A | B | AE | A | D | D | C | B | A |
 
 Hàng "11–20", cột "+3" là câu 13.
 
@@ -1299,14 +2087,17 @@ Sai từ một phần ba số câu của một chủ đề trở lên thì đọ
 | Chủ đề | Câu | Ôn lại |
 |---|---|---|
 | Streaming | 2, 6, 13, 19, 23, 36 | [02_applications_integration](02_applications_integration.md), phần A, "Đọc luồng streaming" |
-| Hội thoại và stop_reason | 11, 21, 31, 35 | [02_applications_integration](02_applications_integration.md), phần A, bảng `stop_reason` |
-| Tool use | 14, 18, 24, 26, 30, 33 | [02_applications_integration](02_applications_integration.md), phần A, từ "Vòng lặp tool" đến "Web fetch" |
-| Schema | 1, 4, 8, 10, 16, 34 | [02_applications_integration](02_applications_integration.md), phần A, "Ép schema" |
-| File và ảnh | 7, 12, 29 | [02_applications_integration](02_applications_integration.md), phần A "Gửi nhiều ảnh" và phần D "Files API" |
+| Hội thoại và stop_reason | 11, 21, 31, 35, 37 | [02_applications_integration](02_applications_integration.md), phần A, bảng `stop_reason` và "Thêm chỉ dẫn giữa hội thoại" |
+| Tool use | 14, 18, 24, 26, 30, 33, 53, 56 | [02_applications_integration](02_applications_integration.md), phần A, từ "Vòng lặp tool" đến "Web fetch", và phần B "Việc cần người bấm duyệt" |
+| Schema | 1, 4, 8, 10, 16, 34, 45 | [02_applications_integration](02_applications_integration.md), phần A, "Ép schema" |
+| File và ảnh | 7, 12, 29, 41, 47, 51, 57 | [02_applications_integration](02_applications_integration.md), phần A "Gửi nhiều ảnh", "Gửi PDF" và phần D "Files API" |
 | Batch | 25, 27 | [02_applications_integration](02_applications_integration.md), phần A, "Định nghĩa các mảnh ghép" |
-| Ranh giới ứng dụng | 15, 20, 28 | [02_applications_integration](02_applications_integration.md), phần B |
+| Ranh giới ứng dụng | 15, 20, 28, 39, 52, 55, 59 | [02_applications_integration](02_applications_integration.md), phần B |
 | Cấu hình và CI | 9, 22, 32 | [02_applications_integration](02_applications_integration.md), phần C |
 | Lỗi và retry | 3, 5, 17 | [02_applications_integration](02_applications_integration.md), phần D |
+| Vòng đời và phát hành | 40, 43, 46, 48, 54, 60 | [02_applications_integration](02_applications_integration.md), phần C, từ "Vòng đời một ứng dụng AI" |
+| Rate limit | 38, 42, 50 | [02_applications_integration](02_applications_integration.md), phần D, "Rate limit và trần chi tiêu" |
+| Nền tảng và dữ liệu | 44, 49, 58 | [02_applications_integration](02_applications_integration.md), phần B "Từ claude.ai sang API" và phần D "Dữ liệu ở nước nào" |
 
 Riêng câu 8 (prefill) nằm ở phần A, "Định nghĩa các mảnh ghép".
 

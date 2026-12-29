@@ -6,9 +6,9 @@
 
 Các tình huống ở đây là **tự soạn**, bám theo những ý mà bộ câu hỏi luyện mảng này hay kiểm tra. Đây không phải bản dịch và không phải câu hỏi thi thật.
 
-- 30 câu chọn một, 10 câu ghi rõ **Chọn hai**. Câu chọn hai phải đúng cả hai mới tính điểm.
+- 42 câu chọn một, 18 câu ghi rõ **Chọn hai**. Câu chọn hai phải đúng cả hai mới tính điểm.
 - Các chủ đề được trộn lẫn. Tên chủ đề nằm trong đáp án để không lộ gợi ý.
-- Chia 2 phần. Ghi câu trả lời ra giấy, xong một phần mới mở đáp án.
+- Chia 3 phần. Ghi câu trả lời ra giấy, xong một phần mới mở đáp án.
 - Câu nào đoán thì đánh dấu lại, kể cả khi đoán đúng.
 
 ## Cách đọc ví dụ code
@@ -1260,6 +1260,672 @@ print(co_tool.input_tokens - khong_tool.input_tokens)   # số token mà 25 tool
 Chủ đề: Ngân sách token
 </details>
 
+## Phần 3: câu 41 đến 60
+
+### Câu 41
+
+Trường học chấm 5.000 bài luận mỗi đêm bằng request thường. Hướng dẫn chấm có bốn câu, mỗi bài luận chỉ gửi một lần, giáo viên hai ngày sau mới xem. Cách nào giảm chi phí nhiều nhất mà không đổi cách model chấm?
+
+- **A.** Hạ effort xuống `low`, vì chấm bài là việc lặp đi lặp lại hằng đêm.
+- **B.** Gửi các bài qua Message Batches, giữ nguyên prompt và model.
+- **C.** Đặt breakpoint sau mỗi bài luận, để bài luận được tính theo giá đọc cache.
+- **D.** Đặt breakpoint sau bốn câu hướng dẫn, vì mọi request đều có phần này.
+
+<details><summary>Đáp án</summary>
+
+**B.** Không ai chờ, và gần như không có phần nào lặp lại. Batch giảm nửa giá cho cả input lẫn output mà request vẫn y nguyên.
+
+Bẫy: Bài luận không được gửi lần thứ hai, nên cache chỉ tốn thêm phí ghi. Hạ effort có thể rẻ hơn, nhưng nó đổi cách model chấm.
+
+**Ví dụ:**
+
+```python
+batch = client.messages.batches.create(requests=[
+    {
+        "custom_id": bai["id"],                  # để ghép kết quả với bài
+        "params": {                              # y hệt request thường, chỉ rẻ hơn một nửa
+            "model": MODEL,
+            "max_tokens": 2000,
+            "system": HUONG_DAN_CHAM,
+            "messages": [{"role": "user", "content": bai["noi_dung"]}],
+        },
+    }
+    for bai in cac_bai_luan
+])
+```
+
+Chủ đề: Batch
+</details>
+
+### Câu 42
+
+Chatbot bán vé xem phim dùng streaming. Bảng theo dõi chi phí ghi `usage.output_tokens` đọc ở event `message_start`, và con số luôn gần bằng 0. Đội muốn số đúng mà khách vẫn thấy chữ chạy dần. Nên sửa thế nào?
+
+- **A.** Cộng `output_tokens` của mọi event `message_delta` trong luồng lại với nhau.
+- **B.** Tắt streaming, rồi đọc `usage` trong response trọn vẹn.
+- **C.** Đọc `usage` ở event `message_delta` cuối cùng của luồng.
+- **D.** Gom phần chữ khách nhìn thấy, rồi đếm bằng `count_tokens`.
+
+<details><summary>Đáp án</summary>
+
+**C.** Lúc `message_start` tới, model chưa viết gì. Số cuối cùng, gồm cả thinking, nằm ở `message_delta` cuối.
+
+Bẫy: Số trong `message_delta` là số cộng dồn, cộng thêm lần nữa là đếm trùng. Đếm phần chữ nhìn thấy thì sót thinking.
+
+**Ví dụ:**
+
+```python
+with client.messages.stream(model=MODEL, max_tokens=2000, messages=messages) as luong:
+    for su_kien in luong:
+        if su_kien.type == "text":
+            hien_cho_khach(su_kien.text)
+        elif su_kien.type == "message_delta":
+            token_output = su_kien.usage.output_tokens    # số cộng dồn: GÁN, không cộng
+
+ghi_chi_phi(token_output)
+# Gọn hơn: luong.get_final_message().usage.output_tokens
+```
+
+Chủ đề: Chi phí và hoá đơn
+</details>
+
+### Câu 43
+
+Công ty điện có 160.000 biên bản cần gắn nhãn trong đêm, tất cả dùng chung bảng hướng dẫn 9.000 token đặt ở đầu. Đội chọn Message Batches. Hai điều nào đúng khi thiết kế? **(Chọn hai)**
+
+- **A.** Nên bật thêm fast mode cho batch, để chắc chắn xong trước buổi sáng.
+- **B.** Phải bỏ cache, vì request trong batch không dùng được prompt caching.
+- **C.** Phải chia thành nhiều batch, vì mỗi batch tối đa 100.000 request hoặc 256 MB.
+- **D.** Có thể ghép kết quả theo thứ tự gửi, vì batch xử lý lần lượt từng request.
+- **E.** Vẫn nên đặt breakpoint sau bảng hướng dẫn, dù không chắc request nào cũng trúng cache.
+
+<details><summary>Đáp án</summary>
+
+**C và E.** Chạm mốc nào trước thì chia ở mốc đó. Bảng hướng dẫn nằm trong **mọi** request, nên ở đây 256 MB sẽ tới trước. Giảm giá của batch và cache cộng dồn được. Request chạy song song nên cache trúng ở mức cố gắng, không phải lần nào cũng trúng.
+
+Bẫy: Fast mode không dùng được với batch. Kết quả không theo thứ tự, nên phải ghép bằng `custom_id`.
+
+**Ví dụ:**
+
+```python
+SYSTEM = [{
+    "type": "text", "text": BANG_HUONG_DAN,
+    "cache_control": {"type": "ephemeral", "ttl": "1h"},    # batch có thể chạy quá 5 phút
+}]
+
+def chia_batch(cac_request, max_so=100_000, max_byte=250_000_000):    # chừa chút dưới 256 MB
+    nhom, byte = [], 0
+    for req in cac_request:                      # mỗi req chứa cả SYSTEM ở trên
+        n = len(json.dumps(req).encode())
+        if nhom and (len(nhom) == max_so or byte + n > max_byte):
+            yield nhom
+            nhom, byte = [], 0
+        nhom.append(req)
+        byte += n
+    if nhom:
+        yield nhom
+
+for nhom in chia_batch(cac_request):
+    client.messages.batches.create(requests=nhom)
+```
+
+Chủ đề: Batch
+</details>
+
+### Câu 44
+
+Một dev viết code gửi tài liệu dài tới Opus 5.6 và muốn xử lý đúng khi gần đầy cửa sổ. Hai phát biểu nào đúng? **(Chọn hai)**
+
+- **A.** Khi input quá dài, API tự bỏ bớt các tin nhắn cũ nhất rồi trả lời tiếp như bình thường.
+- **B.** HTTP 200 nghĩa là câu trả lời đã viết xong, nên không cần xem `stop_reason`.
+- **C.** Riêng input đã lớn hơn cửa sổ thì API trả 400, và hạ `max_tokens` không cứu được.
+- **D.** Input cộng `max_tokens` lớn hơn cửa sổ thì request vẫn được nhận, nhưng câu trả lời có thể bị dừng giữa chừng.
+- **E.** Phần input đọc từ cache không tính vào cửa sổ, nên tài liệu đã cache thì gửi dài bao nhiêu cũng được.
+
+<details><summary>Đáp án</summary>
+
+**C và D.** Đây là hai mốc khác nhau. Quá mốc input thì bị từ chối ngay. Vượt mốc trong lúc viết thì dừng với `model_context_window_exceeded`.
+
+Bẫy: API không tự cắt bớt giúp bạn, và cache chỉ đổi giá. HTTP 200 vẫn đi kèm được với câu trả lời dở dang.
+
+**Ví dụ:**
+
+```python
+try:
+    r = client.messages.create(model=MODEL, max_tokens=8000, messages=messages)
+except anthropic.BadRequestError:                # input quá dài (hoặc request sai): 400
+    raise                                        # gửi lại y nguyên cũng hỏng
+
+if r.stop_reason in ("max_tokens", "model_context_window_exceeded"):
+    danh_dau_chua_xong(r)                        # HTTP 200 nhưng chữ còn dở
+else:
+    luu(lay_chu(r))
+```
+
+Chủ đề: Ngân sách token
+</details>
+
+### Câu 45
+
+Agent dọn code cũ chạy hàng chục lượt trong một hội thoại có cache. Hai thay đổi nào giữa hội thoại làm mất cache của phần lịch sử? **(Chọn hai)**
+
+- **A.** Đổi `output_config.effort` của request từ `low` sang `high` khi chuyển từ bước đọc sang bước sửa.
+- **B.** Gửi lượt tiếp theo sau 2 phút, thay vì 10 giây.
+- **C.** Sửa câu mô tả của một tool trong danh sách `tools`.
+- **D.** Thêm một tin nhắn mới vào cuối hội thoại.
+- **E.** Đổi `max_tokens` từ 2.000 lên 8.000.
+
+<details><summary>Đáp án</summary>
+
+**A và C.** Effort được viết vào prompt, còn tool đứng đầu prefix. Đổi một trong hai thì phần phía sau không còn khớp.
+
+Bẫy: Thêm vào **cuối** thì phần trước vẫn y nguyên. TTL mặc định là 5 phút, nên chờ 2 phút vẫn còn cache.
+
+**Ví dụ:**
+
+```python
+CO_DINH = {                                      # đặt một lần cho cả hội thoại
+    "model": MODEL,
+    "tools": TOOLS,
+    "system": SYSTEM,
+    "output_config": {"effort": "high"},         # chọn theo bước cần nghĩ nhiều nhất
+    "cache_control": {"type": "ephemeral"},
+}
+r = client.messages.create(**CO_DINH, max_tokens=8000, messages=lich_su)
+print(r.usage.cache_read_input_tokens)           # tụt về 0 giữa chừng là prefix vừa đổi
+```
+
+Chủ đề: Prompt caching
+</details>
+
+### Câu 46
+
+App trò chuyện học lịch sử sắp sang model có tokenizer khác. Mỗi buổi học có khoảng 25 lượt, mỗi lượt gửi lại cả hội thoại. Giá mỗi token không đổi. Cách nào dự báo hoá đơn mới đáng tin nhất?
+
+- **A.** Gửi thử một câu hỏi trên model mới, rồi nhân mọi số liệu tháng trước theo mức chênh vừa thấy.
+- **B.** Lấy mẫu vài buổi học thật, đếm trọn request của từng lượt bằng ID model mới.
+- **C.** Đếm system prompt và tool bằng ID model mới, rồi nhân hoá đơn cũ theo tỷ lệ đó.
+- **D.** Giữ dự báo cũ, vì giá mỗi token không đổi thì hoá đơn cũng không đổi.
+
+<details><summary>Đáp án</summary>
+
+**B.** Phần lớn token nằm ở hội thoại được gửi đi gửi lại. Mẫu đếm phải chứa đúng phần đó, ở đủ các lượt. `count_tokens` chỉ đếm input, nên phần output thì chạy thử vài buổi rồi đọc `usage`.
+
+Bẫy: Phần cố định dễ đếm nhưng không đại diện cho phần còn lại. Một request thử thì quá ít để suy ra cả tháng.
+
+**Ví dụ:**
+
+```python
+def token_ca_buoi(buoi_hoc, model):
+    tong = 0
+    for i, tin in enumerate(buoi_hoc):
+        if tin["role"] == "user":                # mỗi lượt user là một request
+            tong += client.messages.count_tokens(
+                model=model, system=SYSTEM,
+                messages=buoi_hoc[: i + 1],      # gửi lại cả phần trước đó
+            ).input_tokens
+    return tong
+
+print(sum(token_ca_buoi(b, MODEL_MOI) for b in cac_buoi_mau))
+```
+
+Chủ đề: Ngân sách token
+</details>
+
+### Câu 47
+
+Dịch vụ tính phí cầu đường chuyển từ Haiku 4.5 sang Sonnet 5.5. Code cũ gửi `thinking` kiểu `enabled` với `budget_tokens` 8.000, và luôn coi khối đầu tiên của response là thinking. Hai thay đổi nào cần làm? **(Chọn hai)**
+
+- **A.** Đổi sang `adaptive`, bỏ `budget_tokens`, và chỉnh độ sâu bằng effort.
+- **B.** Đặt effort `max`, để model nghĩ đúng 8.000 token ở mọi request như trước.
+- **C.** Đọc từng khối theo `type`, vì câu dễ có thể không có khối thinking.
+- **D.** Giảm `budget_tokens` xuống 4.000, cho vừa giới hạn của Sonnet 5.5.
+- **E.** Thêm header beta về interleaved thinking, vì Sonnet 5.5 đòi khai báo nó.
+
+<details><summary>Đáp án</summary>
+
+**A và C.** Một thay đổi chữa lỗi 400, một thay đổi chữa phần đọc response. Với `adaptive`, model tự quyết định có nghĩ hay không.
+
+Bẫy: Lỗi 400 đến từ kiểu `enabled`, không phải từ con số. Không mức effort nào tạo lại được một ngân sách cố định.
+
+**Ví dụ:**
+
+```python
+# SAI trên Sonnet 5.5: thinking={"type": "enabled", "budget_tokens": 8000}  -> 400
+response = client.messages.create(
+    model="claude-sonnet-5-5",
+    max_tokens=16000,
+    thinking={"type": "adaptive"},
+    output_config={"effort": "medium"},
+    messages=messages,
+)
+
+# SAI:  tra_loi = response.content[1].text     (câu dễ chỉ có một khối)
+tra_loi = lay_chu(response)
+```
+
+Chủ đề: Chuyển model
+</details>
+
+### Câu 48
+
+Cổng hỗ trợ bán vé chạy Opus để gán nhãn cho từng yêu cầu. Chương trình cần **trọn** nhãn rồi mới chuyển cho nhân viên đang chờ, và nhãn về quá chậm. Hai cách nào có thể làm nhãn về sớm hơn? **(Chọn hai)**
+
+- **A.** Gửi các yêu cầu qua Message Batches, để chúng được xử lý song song.
+- **B.** Chuyển sang Haiku, nếu tập có nhãn cho thấy độ chính xác vẫn đạt.
+- **C.** Đặt `display` là `omitted`, để model bỏ qua bước suy luận.
+- **D.** Bật streaming, để chương trình nhận được nhãn từ những chữ đầu tiên.
+- **E.** Hạ effort, rồi kiểm tra lại độ chính xác trên tập có nhãn.
+
+<details><summary>Đáp án</summary>
+
+**B và E.** Muốn xong sớm thì phải sinh nhanh hơn hoặc sinh ít token hơn. Model nhỏ làm việc đầu, effort thấp làm việc sau.
+
+Bẫy: Streaming giúp người đọc thấy chữ sớm, nhưng chương trình vẫn phải chờ đủ nhãn. `display` chỉ ẩn phần thinking, model vẫn nghĩ.
+
+**Ví dụ:**
+
+```python
+def do(model, effort):
+    bat_dau, dung = time.perf_counter(), 0
+    for ca in tap_co_nhan:
+        r = client.messages.create(
+            model=model, max_tokens=4000, output_config={"effort": effort},
+            messages=[{"role": "user", "content": ca["yeu_cau"]}],
+        )
+        dung += lay_chu(r).strip() == ca["nhan"]
+    n = len(tap_co_nhan)
+    return dung / n, (time.perf_counter() - bat_dau) / n     # (độ đúng, giây mỗi nhãn)
+
+print(do("claude-opus-5-6", "low"), do("claude-haiku-5-5", "low"))
+```
+
+Chủ đề: Chọn tier
+</details>
+
+### Câu 49
+
+Phòng khám thú y tra liều thuốc. System prompt có hai khối: ba câu dặn dò, rồi bảng liều 12.000 token. Breakpoint đặt ở khối đầu. Mọi request đều có `cache_creation_input_tokens` và `cache_read_input_tokens` bằng 0. Cách sửa nào giảm chi phí nhiều nhất mà model vẫn đọc y như cũ?
+
+- **A.** Dời breakpoint xuống cuối bảng liều.
+- **B.** Dời breakpoint xuống cuối câu hỏi, để cả request nằm trong cache.
+- **C.** Rút bảng liều xuống còn một nửa.
+- **D.** Giữ breakpoint ở khối đầu, và kéo TTL lên 1 giờ để cache kịp được đọc lại.
+
+<details><summary>Đáp án</summary>
+
+**A.** Ghi và đọc cùng bằng 0 nghĩa là chưa có gì được cache. Ba câu dặn dò ngắn hơn ngưỡng tối thiểu nên API bỏ qua, không báo lỗi.
+
+Bẫy: Câu hỏi mỗi lần một khác, nên breakpoint ở đó chỉ có ghi. Rút gọn bảng liều thì đổi nội dung model đọc.
+
+**Ví dụ:**
+
+```python
+system = [
+    {"type": "text", "text": BA_CAU_DAN_DO},     # SAI nếu đặt breakpoint ở đây: quá ngắn
+    {
+        "type": "text",
+        "text": BANG_LIEU,
+        "cache_control": {"type": "ephemeral"},  # ĐÚNG: khối cuối cùng còn giống nhau
+    },
+]
+messages = [{"role": "user", "content": cau_hoi}]   # mỗi lần một khác, để sau breakpoint
+```
+
+Chủ đề: Prompt caching
+</details>
+
+### Câu 50
+
+Agent lập lịch trình du lịch đang ghim một model. Bản mới cùng tier viết lịch trình được khen hơn, nhưng chạy thử thấy nó gọi API giá vé nhiều gấp đôi, mà số lượt gọi mỗi ngày có hạn. Hai việc nào nên làm? **(Chọn hai)**
+
+- **A.** Chạy các yêu cầu cũ trên cả hai bản, so độ đúng của giá vé, số lượt gọi API và thời gian mỗi phiên.
+- **B.** Chuyển sang bản mới ngay và hạ effort một bậc, để số lượt gọi API giảm xuống.
+- **C.** Chuyển sang bản mới ngay và đặt cảnh báo khi gần hết lượt gọi trong ngày.
+- **D.** Cho khách chấm mù từng cặp lịch trình, rồi chọn bản được điểm cao hơn.
+- **E.** Giữ bản đang ghim cho tới khi có kết quả so sánh.
+
+<details><summary>Đáp án</summary>
+
+**A và E.** Hệ thống có nhiều yêu cầu, nên phải đo đủ từng yêu cầu trước khi đổi. Trong lúc đo thì production giữ nguyên.
+
+Bẫy: Chấm mù chỉ đo văn phong. Hai lựa chọn chuyển ngay đều để khách chịu rủi ro trước khi có số liệu.
+
+**Ví dụ:**
+
+```python
+for model in (BAN_DANG_GHIM, BAN_MOI):
+    phien = [chay_agent(model, yeu_cau) for yeu_cau in yeu_cau_cu]
+    n = len(phien)
+    print(
+        model,
+        "giá vé đúng:", sum(p.gia_ve_dung for p in phien) / n,
+        "lượt gọi API:", sum(p.so_luot_goi for p in phien) / n,
+        "giây:", sum(p.giay for p in phien) / n,
+    )
+```
+
+Chủ đề: Chuyển model
+</details>
+
+### Câu 51
+
+App chăm sóc khách phục vụ 300 tiệm spa. Mỗi request gồm hướng dẫn chung, hồ sơ của khách, rồi bảng dịch vụ dài của tiệm. Breakpoint duy nhất nằm sau hướng dẫn. Bảng dịch vụ tốn token nhất. Dữ liệu các tiệm phải tách riêng. Thay đổi nào giảm chi phí nhiều nhất?
+
+- **A.** Gộp bảng dịch vụ của cả 300 tiệm thành một khối chung ở đầu, và thêm breakpoint sau khối đó.
+- **B.** Đưa bảng dịch vụ lên trước hồ sơ khách, và thêm breakpoint ngay sau bảng đó.
+- **C.** Giữ thứ tự cũ, và thêm một breakpoint ở cuối request.
+- **D.** Giữ thứ tự cũ, và kéo TTL của breakpoint lên 1 giờ.
+
+<details><summary>Đáp án</summary>
+
+**B.** Xếp theo mức dùng chung: mọi tiệm → một tiệm → một khách. Khách sau của cùng tiệm sẽ đọc được bảng dịch vụ từ cache.
+
+Bẫy: Gộp cả 300 tiệm thì cache trúng luôn luôn, nhưng lộ dữ liệu chéo, và mỗi request phải trả tiền đọc một khối khổng lồ.
+
+**Ví dụ:**
+
+```python
+CACHE = {"type": "ephemeral"}
+system = [
+    {"type": "text", "text": HUONG_DAN_CHUNG, "cache_control": CACHE},        # mọi tiệm
+    {"type": "text", "text": bang_dich_vu[ma_tiem], "cache_control": CACHE},  # riêng một tiệm
+]
+messages = [{"role": "user", "content": ho_so_khach + "\n\n" + yeu_cau}]      # riêng một khách
+```
+
+Chủ đề: Prompt caching
+</details>
+
+### Câu 52
+
+Hãng sửa máy giặt thử model mới để viết phiếu chẩn đoán. Chẩn đoán đúng hơn 9%, nhưng 5% phiếu sai cấu trúc bắt buộc, còn model cũ thì không sai. Đội muốn chẩn đoán tốt hơn mà không mất cấu trúc. Nên làm gì?
+
+- **A.** Chuyển luôn, vì mức tăng 9% lớn hơn mức lỗi 5%.
+- **B.** Chuyển luôn, rồi thêm bộ kiểm tra để loại bỏ 5% phiếu sai cấu trúc trước khi chúng tới thợ sửa.
+- **C.** Sửa prompt cho model mới, chạy lại cả phần chấm chẩn đoán lẫn phần chấm cấu trúc, và chỉ chuyển khi cả hai đều đạt.
+- **D.** Tăng `max_tokens` cho model mới, và coi mọi response không bị cắt là đúng cấu trúc.
+
+<details><summary>Đáp án</summary>
+
+**C.** Hai con số đo hai thứ khác nhau nên không bù trừ được. Prompt viết cho model cũ thường phải chỉnh lại cho model mới.
+
+Bẫy: Loại bỏ phiếu sai là chấp nhận 5% ca sửa không có chẩn đoán. Đó là che lỗi, chưa phải sửa.
+
+**Ví dụ:**
+
+```python
+def duoc_chuyen(moi, cu):
+    """Phải đạt CẢ HAI. Không lấy điểm bên này bù cho bên kia."""
+    return moi["chan_doan"] >= cu["chan_doan"] and moi["dung_cau_truc"] >= cu["dung_cau_truc"]
+
+cu = {"chan_doan": 0.80, "dung_cau_truc": 1.00}
+print(duoc_chuyen({"chan_doan": 0.89, "dung_cau_truc": 0.95}, cu))   # False: chưa chuyển
+print(duoc_chuyen({"chan_doan": 0.88, "dung_cau_truc": 1.00}, cu))   # True: sau khi sửa prompt
+```
+
+Chủ đề: Chuyển model
+</details>
+
+### Câu 53
+
+Script Python dùng SDK để báo cáo mọi batch đã tạo, nhưng luôn chỉ thấy 20 batch đầu. Ngoài ra, khi gọi thẳng Messages API, nó gửi lại mọi request lỗi, kể cả request sai định dạng. Hai cách sửa nào đúng? **(Chọn hai)**
+
+- **A.** Gọi lại `list()` với đúng tham số cũ, cho tới khi `has_more` là `False`.
+- **B.** Tìm chữ "rate limit" trong thông báo lỗi để biết request nào nên gửi lại.
+- **C.** Bắt từng lớp lỗi: gửi lại khi gặp `RateLimitError`, không gửi lại khi gặp `BadRequestError`.
+- **D.** Lặp thẳng trên kết quả của `list()`, để SDK tự lấy các trang sau.
+- **E.** Đọc trường `content` của response để biết request hỏng vì lý do gì.
+
+<details><summary>Đáp án</summary>
+
+**C và D.** Hai lỗi, hai cách chữa: một cái về phân trang, một cái về phân loại lỗi. SDK có sẵn cả hai.
+
+Bẫy: Gọi lại với tham số cũ thì mãi chỉ nhận trang đầu. Chữ trong thông báo lỗi có thể đổi, còn lớp lỗi thì ổn định.
+
+**Ví dụ:**
+
+```python
+# SAI:  client.messages.batches.list(limit=20).data      (chỉ là một trang)
+for batch in client.messages.batches.list(limit=20):     # tự lật hết các trang
+    print(batch.id, batch.processing_status)
+
+try:
+    response = client.messages.create(model=MODEL, max_tokens=1000, messages=messages)
+except anthropic.RateLimitError:                 # 429: gửi lại sau
+    dua_lai_hang_cho(messages)
+except anthropic.BadRequestError as loi:         # 400: gửi lại cũng hỏng
+    ghi_log_va_bo(messages, loi)
+```
+
+Chủ đề: SDK và HTTP
+</details>
+
+### Câu 54
+
+Tổng đài đặt xe yêu cầu chữ đầu tiên hiện trong 1,2 giây. Một dev chạy lại hội thoại cũ trên Sonnet và Haiku, tắt streaming, đo tổng thời gian. Haiku xong sớm hơn, nhưng câu trả lời cũng ngắn hơn. Phép đo nào cho biết Haiku có đạt yêu cầu không?
+
+- **A.** Bật streaming trên cả hai model, đo thời gian tới chữ cuối ở từng lượt.
+- **B.** Cho 10% khách dùng thử Haiku trong hai tuần, rồi so điểm hài lòng.
+- **C.** Đo số token mỗi giây của hai model, rồi chọn model có tốc độ sinh cao hơn.
+- **D.** Bật streaming trên cả hai model, đo thời gian tới chữ đầu ở từng lượt.
+
+<details><summary>Đáp án</summary>
+
+**D.** Yêu cầu nói về chữ **đầu tiên**, nên phải đo đúng con số đó, trong đúng điều kiện chạy thật là có streaming.
+
+Bẫy: Tổng thời gian và tốc độ sinh đều là số đo thật, nhưng trả lời câu hỏi khác. Haiku xong sớm có thể chỉ vì viết ngắn.
+
+**Ví dụ:**
+
+```python
+def giay_toi_chu_dau(model, messages):
+    bat_dau = time.perf_counter()
+    with client.messages.stream(model=model, max_tokens=1000, messages=messages) as luong:
+        for _ in luong.text_stream:              # dừng đồng hồ ngay ở mẩu chữ đầu tiên
+            return time.perf_counter() - bat_dau
+
+for model in ("claude-sonnet-5-6", "claude-haiku-5-5"):
+    so_do = [giay_toi_chu_dau(model, luot) for luot in cac_luot_that]
+    print(model, "đạt" if max(so_do) <= 1.2 else "chưa đạt")
+```
+
+Chủ đề: Chọn tier
+</details>
+
+### Câu 55
+
+Viện khảo cổ chạy một batch mô tả hiện vật sau mỗi đợt khai quật, và chỉ tải kết quả khi viết báo cáo, có khi hai tháng sau. Batch vẫn hiện trong danh sách, nhưng kết quả không tải được nữa. Nên thay đổi gì?
+
+- **A.** Gửi lại đúng batch đó khi cần, vì API trả lại kết quả cũ cho request giống hệt.
+- **B.** Tải bằng Console thay cho API, vì Console giữ kết quả lâu bằng danh sách batch.
+- **C.** Đặt thời hạn lưu dài hơn lúc tạo batch.
+- **D.** Tải kết quả về kho của mình ngay khi batch xong.
+
+<details><summary>Đáp án</summary>
+
+**D.** Kết quả chỉ tải được trong 29 ngày kể từ lúc tạo batch. Cần lâu hơn thì phải tự lưu.
+
+Bẫy: Gửi lại là chạy mới và trả tiền lần nữa, chữ có thể khác bản cũ. Hai lựa chọn còn lại dựa vào tính năng không có.
+
+**Ví dụ:**
+
+```python
+while client.messages.batches.retrieve(batch_id).processing_status != "ended":
+    time.sleep(60)
+
+with open(f"ket_qua_{batch_id}.jsonl", "w", encoding="utf-8") as f:
+    for dong in client.messages.batches.results(batch_id):
+        f.write(dong.to_json(indent=None) + "\n")      # lưu trước mốc 29 ngày
+```
+
+Chủ đề: Batch
+</details>
+
+### Câu 56
+
+Agent soạn niên giám thể thao đọc hàng trăm trang mỗi phiên, và mỗi kỷ lục phải kèm tên tài liệu gốc. Đã bật cache. Phiên dài vẫn lỗi 400 vì prompt quá dài. Cách nào giúp phiên chạy hết mà vẫn giữ được nguồn?
+
+- **A.** Lưu từng kỷ lục kèm tên tài liệu vào file ghi chú, rồi xoá kết quả tool cũ khỏi context.
+- **B.** Hạ `max_tokens`, để dành thêm chỗ cho lịch sử.
+- **C.** Thay các kết quả tool cũ bằng một đoạn ngắn tóm tắt nhận định chung về mùa giải.
+- **D.** Kéo TTL của cache lên 1 giờ, để kết quả tool cũ không bị tính lại là input mới.
+
+<details><summary>Đáp án</summary>
+
+**A.** Phải bớt input, nhưng phần cần giữ là cặp kỷ lục và tên tài liệu. Ghi cặp đó ra ngoài trước, rồi mới xoá.
+
+Bẫy: Tóm tắt nhận định cũng làm context ngắn lại, nhưng mất tên tài liệu, đúng thứ đề bắt giữ.
+
+**Ví dụ:**
+
+```python
+def ghi_ky_luc(ky_luc, ten_tai_lieu, trang):        # một tool cho agent gọi
+    with open("ghi_chu.jsonl", "a", encoding="utf-8") as f:
+        f.write(json.dumps({"ky_luc": ky_luc, "nguon": ten_tai_lieu, "trang": trang},
+                           ensure_ascii=False) + "\n")
+
+def xoa_ket_qua_cu(messages, giu=5):
+    """Giữ khối tool_result để không hỏng cặp với tool_use, chỉ thay phần nội dung dài."""
+    ket_qua = [k for m in messages if isinstance(m["content"], list)
+               for k in m["content"] if k["type"] == "tool_result"]
+    for khoi in ket_qua[:-giu]:
+        khoi["content"] = "[đã xoá, xem ghi_chu.jsonl]"
+```
+
+Chủ đề: Ngân sách token
+</details>
+
+### Câu 57
+
+Công ty cấp nước dùng Haiku đọc chỉ số từ phiếu công tơ. Trên tập có nhãn, Haiku không đạt ngưỡng ở mọi mức effort, còn Sonnet và Opus đều đạt. Lỗi thường gặp là đọc nhầm số, nhưng JSON vẫn đúng schema. Nên chọn cách nào?
+
+- **A.** Chuyển bước đọc chỉ số sang Sonnet.
+- **B.** Giữ Haiku, chạy mỗi phiếu ba lần rồi lấy số xuất hiện nhiều nhất.
+- **C.** Giữ Haiku, và chỉ chuyển phiếu sang Opus khi JSON sai schema.
+- **D.** Chuyển bước đọc chỉ số sang Opus, để có khoảng cách an toàn lớn nhất.
+
+<details><summary>Đáp án</summary>
+
+**A.** Chọn tier rẻ nhất vượt qua eval. Haiku đã thử hết mức effort mà vẫn trượt, nên bậc kế tiếp là Sonnet.
+
+Bẫy: Số đọc nhầm vẫn nằm trong JSON hợp lệ, nên kiểm tra schema không phát hiện ra. Opus cũng đạt, nhưng trả thêm tiền mà không cần.
+
+**Ví dụ:**
+
+```python
+phieu = {"ma": "CT-17", "chi_so": 4812}          # số thật trên phiếu là 4872
+
+print(isinstance(phieu["chi_so"], int))          # True: đúng schema, mà số vẫn sai
+print(phieu["chi_so"] == 4872)                   # False: chỉ tập có nhãn mới bắt được
+
+TIER_DOC_CHI_SO = "claude-sonnet-5-6"            # tier rẻ nhất vượt qua tập có nhãn
+```
+
+Chủ đề: Chọn tier
+</details>
+
+### Câu 58
+
+Công ty thẩm định nhà cũ gửi 7 request lần lượt cho mỗi hồ sơ. Mỗi request gồm hướng dẫn ngắn, trọn hồ sơ 80 trang, rồi một câu hỏi về một hạng mục như mái hay điện. Chưa dùng cache. Hồ sơ chiếm gần hết token. Hai cách nào, mỗi cách dùng riêng, giảm chi phí trực tiếp nhất? **(Chọn hai)**
+
+- **A.** Hạ `max_tokens` của mỗi request, để bảy câu trả lời ngắn lại.
+- **B.** Đặt breakpoint ngay sau phần hướng dẫn, vì phần đó giống nhau ở mọi request.
+- **C.** Đặt breakpoint ngay sau hồ sơ, để sáu request sau đọc lại từ cache.
+- **D.** Tải hồ sơ lên Files API và dùng `file_id`, để hồ sơ chỉ bị tính tiền một lần.
+- **E.** Hỏi cả bảy hạng mục trong một request, rồi kiểm tra lại chất lượng.
+
+<details><summary>Đáp án</summary>
+
+**C và E.** Cùng một hồ sơ đang bị trả giá đầy đủ bảy lần. Cách chữa phải làm cho nó được đọc rẻ hơn, hoặc được gửi ít lần hơn.
+
+Bẫy: `file_id` giúp khỏi tải lại file, nhưng nội dung vẫn tính là input ở mỗi request. Cache sau phần hướng dẫn thì đúng kỹ thuật mà chữa nhầm phần nhỏ.
+
+**Ví dụ:**
+
+```python
+ho_so_co_cache = {
+    "type": "text", "text": ho_so,
+    "cache_control": {"type": "ephemeral"},      # ĐÚNG: breakpoint sau khối dài dùng chung
+}
+for cau_hoi in BAY_HANG_MUC:                     # request 1 ghi cache, request 2-7 đọc lại
+    client.messages.create(
+        model=MODEL, max_tokens=2000, system=HUONG_DAN,
+        messages=[{"role": "user", "content": [ho_so_co_cache, {"type": "text", "text": cau_hoi}]}],
+    )
+
+# Tiền cho phần hồ sơ, tính theo số lần giá input thường (mức giá phổ biến):
+#   không cache: 7        có cache: 1,25 + 6 × 0,1 = 1,85        hỏi gộp một lần: 1
+```
+
+Chủ đề: Chi phí và hoá đơn
+</details>
+
+### Câu 59
+
+Ban quản lý chung cư dùng Sonnet ở effort `low` để tóm tắt quy chế dài. Bản tóm tắt hay sót các ngoại lệ nằm tận phụ lục. Input chiếm phần lớn chi phí và ngân sách gần cạn. Bước tiếp theo nào hợp lý nhất?
+
+- **A.** Chạy lại các quy chế bị sót trên Opus ở effort `low`, so số lỗi và chi phí mỗi bản.
+- **B.** Thêm vào prompt câu "hãy đọc thật kỹ phần phụ lục", giữ nguyên effort `low`.
+- **C.** Chạy lại các quy chế bị sót ở effort cao hơn, so số lỗi và chi phí mỗi bản.
+- **D.** Tách quy chế thành từng chương, tóm tắt riêng từng chương, rồi ghép lại.
+
+<details><summary>Đáp án</summary>
+
+**C.** Thử đổi effort trước khi đổi tier. Tăng effort chủ yếu thêm output, còn lên Opus thì cả phần input khổng lồ cũng đắt hơn.
+
+Bẫy: Tách chương làm mất đúng mối nối giữa điều khoản và ngoại lệ ở phụ lục, tức là làm lỗi nặng thêm.
+
+**Ví dụ:**
+
+```python
+for muc in ("low", "medium", "high"):            # cùng model, chỉ đổi một thứ
+    r = client.messages.create(
+        model="claude-sonnet-5-6",
+        max_tokens=16000,                        # effort cao cần thêm chỗ cho thinking
+        output_config={"effort": muc},
+        messages=messages,
+    )
+    print(muc, dem_ngoai_le_bi_sot(lay_chu(r)), tinh_tien(r.usage))
+# Mọi mức đều sót thì mới thử lên tier.
+```
+
+Chủ đề: Chọn tier
+</details>
+
+### Câu 60
+
+Công cụ soát hợp đồng bảo hiểm đúng ở ca thường, nhưng sai ở ca phải nối nhiều điều khoản. `stop_reason` luôn là `end_turn`. Prompt đã rõ và có ví dụ. Đội có tập ca khó đã gắn nhãn. Bước tiếp theo nào hợp lý nhất?
+
+- **A.** Tăng gấp đôi `max_tokens`, để model có thêm chỗ mà suy luận sâu hơn.
+- **B.** Gửi kèm toàn bộ kho hợp đồng, để model có đủ dữ kiện mà đối chiếu.
+- **C.** Chạy mỗi ca khó ba lần với cấu hình cũ, rồi lấy câu trả lời dài nhất.
+- **D.** Tăng effort riêng cho nhóm ca khó, rồi chạy lại tập có nhãn.
+
+<details><summary>Đáp án</summary>
+
+**D.** Phần còn thiếu là suy luận nhiều bước, và effort là núm điều khiển việc đó. Chỉ tăng ở nhóm cần thì ca thường vẫn rẻ và nhanh.
+
+Bẫy: `end_turn` nghĩa là câu trả lời không bị cắt, nên trần cao hơn không đổi gì. Dài hơn không có nghĩa là đúng hơn.
+
+**Ví dụ:**
+
+```python
+def soat(hop_dong):
+    muc = "high" if la_ca_kho(hop_dong) else "low"     # chỉ tốn thêm ở nơi cần
+    return client.messages.create(
+        model=MODEL,
+        max_tokens=16000,
+        output_config={"effort": muc},
+        messages=[{"role": "user", "content": hop_dong}],
+    )
+
+dung = sum(lay_chu(soat(ca["hop_dong"])) == ca["dap_an"] for ca in tap_ca_kho)
+```
+
+Chủ đề: Thinking và effort
+</details>
+
 ---
 
 ## Bảng đáp án
@@ -1270,6 +1936,8 @@ Chủ đề: Ngân sách token
 | 11–20 | A | AD | BC | C | AC | BC | A | A | BD | B |
 | 21–30 | AC | C | C | A | AD | D | A | A | B | B |
 | 31–40 | C | B | BC | C | CD | D | D | C | D | B |
+| 41–50 | B | C | CE | CD | AC | B | AC | BE | A | AE |
+| 51–60 | B | C | CD | D | D | A | A | CE | C | D |
 
 Hàng "11–20", cột "+3" là câu 13.
 
@@ -1279,15 +1947,15 @@ Sai từ một phần ba số câu của một chủ đề trở lên thì đọ
 
 | Chủ đề | Câu | Ôn lại |
 |---|---|---|
-| Ngân sách token | 12, 24, 29, 40 | [05_model_selection_optimization](05_model_selection_optimization.md), mục 1, "Token và đếm token" và "Ngân sách context" |
+| Ngân sách token | 12, 24, 29, 40, 44, 46, 56 | [05_model_selection_optimization](05_model_selection_optimization.md), mục 1, "Token và đếm token" và "Ngân sách context" |
 | Sampling và độ ổn định | 4, 14, 16, 26 | [05_model_selection_optimization](05_model_selection_optimization.md), mục 1, "Sampling" |
-| Thinking và effort | 11, 15, 18, 20, 22, 33 | [05_model_selection_optimization](05_model_selection_optimization.md), mục 1, từ "Thinking và effort" đến "Ba thứ dễ nhầm" |
-| Chọn tier | 2, 5, 7, 28, 32, 36 | [05_model_selection_optimization](05_model_selection_optimization.md), mục 2 |
-| Chuyển model | 6, 8, 17, 35, 39 | [05_model_selection_optimization](05_model_selection_optimization.md), mục 2, từ "Phát hành phiên bản mới" |
-| Chi phí và hoá đơn | 3, 10, 13, 25, 30 | [05_model_selection_optimization](05_model_selection_optimization.md), mục 3 |
-| Prompt caching | 19, 27, 31, 34, 37 | [05_model_selection_optimization](05_model_selection_optimization.md), mục 4 |
-| Batch | 21, 23 | [02_applications_integration](02_applications_integration.md), phần A, "Batch" |
-| SDK và HTTP | 1, 9, 38 | [02_applications_integration](02_applications_integration.md), phần A "Dùng SDK hay gọi HTTP thẳng" và phần D "Files API" |
+| Thinking và effort | 11, 15, 18, 20, 22, 33, 60 | [05_model_selection_optimization](05_model_selection_optimization.md), mục 1, từ "Thinking và effort" đến "Ba thứ dễ nhầm" |
+| Chọn tier | 2, 5, 7, 28, 32, 36, 48, 54, 57, 59 | [05_model_selection_optimization](05_model_selection_optimization.md), mục 2 |
+| Chuyển model | 6, 8, 17, 35, 39, 47, 50, 52 | [05_model_selection_optimization](05_model_selection_optimization.md), mục 2, từ "Phát hành phiên bản mới" |
+| Chi phí và hoá đơn | 3, 10, 13, 25, 30, 42, 58 | [05_model_selection_optimization](05_model_selection_optimization.md), mục 3 |
+| Prompt caching | 19, 27, 31, 34, 37, 45, 49, 51 | [05_model_selection_optimization](05_model_selection_optimization.md), mục 4 |
+| Batch | 21, 23, 41, 43, 55 | [02_applications_integration](02_applications_integration.md), phần A, "Batch" |
+| SDK và HTTP | 1, 9, 38, 53 | [02_applications_integration](02_applications_integration.md), phần A "Dùng SDK hay gọi HTTP thẳng" và phần D "Files API" |
 
 Hay sai câu **chọn hai**? Đọc lại [dạng D](dang_de.md#dạng-d-select-two): chấm từng lựa chọn một, đừng chọn cho đủ hai.
 

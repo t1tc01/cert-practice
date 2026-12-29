@@ -140,14 +140,39 @@ Mảng này có nhiều câu hỏi "giảm chi phí nhiều nhất" (17 / 150 c�
 | Chuyển cả hệ thống lên tier cao hơn | 1 / 12 | Chỉ đúng khi eval cho thấy tier dưới không đạt |
 | Tăng `max_tokens` | 4 / 21 | Chỉ đúng khi câu trả lời bị cắt vì chạm trần này |
 | Chuyển sang batch | 7 / 22 | Cả 7 lần đúng đều **không có ai chờ** |
+| Kéo TTL của cache lên 1 giờ | 4 / 14 | Cả 4 lần đúng, request đều cách nhau **quá 5 phút** |
+| Chuyển sang bản model mới trước, kiểm tra hoặc cảnh báo sau | 0 / 11 | Phải đo xong mới chuyển |
+| Streaming để rẻ hơn hoặc để chương trình có kết quả sớm hơn | 0 / 5 | Số token và tổng thời gian vẫn vậy |
 
 Mẫu của mỗi dòng còn nhỏ, nên hãy nhớ cột "Vì sao" hơn là con số.
 
-**Ba kiểu bẫy riêng của mảng này:**
+**Bốn kiểu bẫy riêng của mảng này:**
 
 1. **Bịa ra cách API hoạt động.** "Tool chỉ tính tiền khi được gọi", "API nhớ các lần gọi trước theo key", "batch không giới hạn kích thước", "lượt bị từ chối luôn miễn phí". Gặp một luật chưa từng thấy trong tài liệu thì nghi ngờ trước.
 2. **Đo sai đơn vị.** Giá mỗi token hay mỗi request nghe hợp lý, nhưng đề có "nhiều lượt hơn", "phải chạy lại" thì phải tính **tiền trên mỗi việc hoàn thành**.
 3. **Sửa trước khi biết nguyên nhân.** Đề hỏi "vì sao hoá đơn tăng" thì chọn cách **tách số liệu**, chưa chọn cách cắt giảm.
+4. **Cách đúng, nhưng chữa phần nhỏ.** Cache phần hướng dẫn ba câu là kỹ thuật có thật, nhưng vô ích khi tài liệu dài mới là phần tốn tiền. Đề hỏi "largest" thì so **kích thước phần được chữa**.
+
+**Đọc kỹ vế "without", "while still", "keeps".** Khoảng một phần năm số câu (30 / 150) có điều kiện này ở câu hỏi cuối, và nó loại được một hai lựa chọn trước khi bạn phải tính toán. Xem bảng "mà không..." ở [bài 05](05_model_selection_optimization.md#chọn-đòn-bẩy-nào).
+
+### Nhóm câu bị bỏ trống ở bộ 1 và 2
+
+Phân tích thêm 172 câu chưa làm (9 câu bộ 1, 163 câu bộ 2). Chúng hay rơi vào sáu nhóm dưới đây, phần lớn là chuyện vận hành chứ không phải viết prompt:
+
+| Nhóm | Câu hỏi để giải | Đáp án sai hay gặp |
+|---|---|---|
+| **Vòng đời dự án** | Đang ở giai đoạn nào? Đã có số để so chưa? | Phát hành rồi theo dõi, làm lại từ đầu |
+| **Đặt chỉ dẫn ở đâu** | Ai viết chữ này, và model có đọc trường này không? | `metadata`, kết quả tool, `CLAUDE.md` cho app khách hàng |
+| **Của ai** | Danh tính lấy từ phiên đăng nhập hay từ chữ trong chat? | ID khó đoán, dặn model không tiết lộ |
+| **429 loại nào** | Có `retry-after` không? `error_code` là gì? | Thêm API key, retry lâu hơn |
+| **Nền tảng khác** | Tính năng này có ở đó không? | "Chỉ cần đổi model ID" |
+| **Settings và plugin** | File nào thắng, và khoá này được đọc **lúc nào**? | Viết lại luật cho rõ hơn |
+
+**Ba kiểu bẫy mới gặp ở nhóm này:**
+
+1. **Đúng thứ, sai thời điểm.** Kiểm tra sau khi phát hành, tính baseline sau khi đã sửa, xoá sau khi quy định cấm lưu. Tìm chữ "trước khi" trong câu hỏi.
+2. **Tính năng có thật nhưng không đi theo.** Chỉ dẫn của project trên claude.ai không sang API, `file_id` không sang workspace khác, settings đẩy bằng MDM không tới phiên cloud.
+3. **Bằng chứng cho cả hệ thống, không cho từng request.** Ảnh chụp cài đặt không chứng minh request nào đã chạy ở đâu. Cần trường trong `usage` hoặc log của chính request đó.
 
 ### Các mẹo này đủ để đậu không?
 **Không.** Thử loại máy móc theo cả bảng rồi đoán bừa trong phần còn lại, ở các câu chọn một:
@@ -182,6 +207,16 @@ Cách làm: bỏ qua phần giống nhau, tìm **đúng chỗ khác**, rồi h�
 | Ghim model ngay trong code / trong cấu hình | Cấu hình, và chỉ đổi sau khi eval đạt |
 | `--output-format json` / thêm `--json-schema` | Có schema, nếu cần ép nội dung |
 | Key do model điền / do backend tạo | Backend |
+| Breakpoint sau phần hướng dẫn / sau tài liệu dài | Sau khối **cuối cùng còn giống nhau** |
+| Đọc `usage` ở `message_start` / ở `message_delta` cuối | `message_delta` cuối |
+| Đo thời gian tới chữ đầu / tới khi xong | Cái mà yêu cầu nhắc tới |
+| Đếm token phần cố định / cả hội thoại thật | Cả hội thoại thật |
+| Tăng effort / lên tier ở effort thấp | Tăng effort trước, nếu chưa thử |
+| Canary / shadow | Canary, nếu cần phản ứng của khách thật. Shadow, nếu khách chưa được thấy |
+| Sửa `system` ở đầu / thêm message `system` ở cuối | Ở cuối, nếu phải giữ cache |
+| `model` trong định nghĩa subagent / biến môi trường | Định nghĩa, nếu chỉ một subagent đổi |
+| Managed `CLAUDE.md` / managed settings | Settings, nếu phải cưỡng chế |
+| Schema dạng mảng / các trường có tên | Trường có tên, nếu mục nào cũng phải có |
 
 ## 5. Ngoại lệ: khi mẹo quay lại cắn bạn
 
