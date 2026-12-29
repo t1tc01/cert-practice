@@ -244,7 +244,7 @@ Dặn trong prompt, đưa `input_examples` hay mô tả trường chỉ làm mod
 | `additionalProperties` khác `false` | Trả **400** | Đặt `false` ở mọi object |
 | `oneOf`, schema đệ quy | Trả **400** | `anyOf`; danh sách phẳng có id cha |
 | Regex có lookahead, backreference | Không hỗ trợ | Regex đơn giản, phần còn lại kiểm tra trong code |
-| `dict` không khai báo khoá | Luôn trả về `{}`, **không báo lỗi** | Model lồng nhau có từng trường |
+| `dict` không khai báo khoá | Luôn trả về `{}`, **không báo lỗi** | Biết trước khoá: model lồng nhau. Không biết: mảng các cặp `ten`, `gia_tri` |
 
 Dùng được: `enum`, `const`, `anyOf`, `format` như `email` và `date`, `minItems` bằng 0 hoặc 1.
 
@@ -258,6 +258,14 @@ SDK Python và TypeScript, khi nhận Pydantic hoặc Zod, tự gỡ các ràng 
 - **Trường bắt buộc mà dữ liệu có thể thiếu** → model bịa. Cho phép `null`, giữ `required`, và dặn trả `null` khi không thấy.
 - **Không có chỗ để nói "không tìm thấy"** → thêm trường trạng thái, ví dụ `"answered"` và `"not_found"`.
 - **Cần trích dẫn nguồn:** citations và `output_config.format` không đi cùng nhau, API trả 400. Cần JSON thì đặt đoạn trích vào một trường trong schema. Cần citations thật thì xem mục "Vừa cần trích dẫn, vừa cần từng trường" bên dưới.
+
+**Bốn chi tiết khi đọc kết quả:**
+- **Đọc theo tên trường, không theo vị trí.** Trường không bắt buộc có thể vắng mặt, và từ Claude 5.6 còn có thể nằm ở chỗ bất kỳ. Ghi CSV theo thứ tự nhận được là lệch cột.
+- **So `enum` không phân biệt hoa thường.** Claude 5.5 trở về trước có thể trả `needs Review` thay cho `needs review` mà không báo lỗi, kể cả với tool `strict`.
+- **Trường không bắt buộc có thể bị bỏ qua** dù dữ liệu có. An toàn nhất là để mọi trường bắt buộc và cho phép `null`.
+- **Mỗi request một schema khác nhau thì chậm.** Schema mới phải biên dịch trước khi Claude chạy, và gửi quá nhiều schema khác nhau có thể bị 429. Dùng một schema cố định, trường thiếu để `null`.
+
+Nguồn: [Schema rules](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules) · [Claude 5.5 trở về trước](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/earlier-models)
 
 Schema đúng không có nghĩa là nội dung đúng. Mã đơn hàng vẫn phải đối chiếu với hệ thống thật.
 

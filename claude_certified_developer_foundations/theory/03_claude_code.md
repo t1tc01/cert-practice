@@ -160,10 +160,36 @@ Key nằm trong **repository secret**, không ghi vào file YAML.
 | Lệnh | Làm gì | Dùng khi |
 |---|---|---|
 | `/compact [ghi chú]` | Tóm tắt lịch sử, giữ tiếp phiên | Cùng việc, context đã đầy |
-| `/clear` | Xoá context, bắt đầu mới | Chuyển sang việc **không liên quan** |
+| `/clear` | Xoá context, bắt đầu mới | Chuyển sang việc **không liên quan**, hoặc phiên đầy các lần thử sai |
+| `/context` | Xem thứ gì đang chiếm chỗ | Trước khi chọn một trong hai lệnh trên |
 | `/resume`, `claude --resume` | Mở lại phiên cũ | Quay lại việc dở |
 
 Khi compact, nói rõ cần giữ gì: `/compact giữ quyết định về schema và danh sách việc còn mở`.
+
+### `/compact` hay `/clear`?
+
+Hỏi: **lịch sử này còn có ích không?**
+
+| Tình huống | Lệnh | Vì sao |
+|---|---|---|
+| Lịch sử có ích nhưng quá dài | `/compact` kèm lời dặn | Giữ quyết định, bỏ log |
+| Đã sửa Claude **hai lần** cùng một lỗi mà vẫn sai, context còn trống nhiều | `/clear`, rồi viết **một** prompt gồm yêu cầu và điều đã học được | Các bản sai còn đó thì nó cứ dựa vào. Tóm tắt vẫn có thể mang theo hướng sai |
+| Gỡ lỗi bốn tiếng, chưa xong, Claude lặp lại hướng đã loại | Cho nó ghi file: điều đã chắc, hướng **đã loại kèm bằng chứng**, việc tiếp theo. Bạn duyệt, rồi `/clear` | Giữ kiến thức, bỏ nhiễu |
+
+### Sau khi compact còn lại gì
+
+| Thứ | Sau compact |
+|---|---|
+| `CLAUDE.md` ở gốc dự án, rule không có `paths:` | Đọc lại từ đĩa, còn đủ |
+| `CLAUDE.md` thư mục con, rule có `paths:` | Nạp lại khi đụng tới file liên quan |
+| Điều chỉ nói trong chat | Có thể mất |
+| Skill đã gọi | Chỉ giữ **khoảng 5.000 token đầu** của mỗi skill, tổng 25.000. Skill gọi từ lâu có thể mất hẳn |
+
+- **Claude quên mục cuối của một skill dài?** Gọi lại skill là có đủ nội dung. Để lâu dài thì chuyển luật quan trọng lên **đầu** `SKILL.md`.
+- **Quy ước thống nhất miệng từ đầu phiên?** Ghi vào `CLAUDE.md`. Lời dặn kèm `/compact` chỉ đi cùng lần đó, các lần tự compact sau không có gì bảo đảm.
+- **Subagent không theo quy ước đó?** Nó không thấy hội thoại. Viết quy ước vào prompt giao việc là chắc nhất. Ghi vào `CLAUDE.md` cũng được, trừ Explore, Plan và subagent bật `omitClaudeMd`, vì chúng không đọc file này.
+
+Nguồn: [Context window, mục "What survives compaction"](https://code.claude.com/docs/en/context-window#what-survives-compaction) · [Skills, mục "Skill content lifecycle"](https://code.claude.com/docs/en/skills#skill-content-lifecycle) · [Best practices](https://code.claude.com/docs/en/best-practices)
 
 ## 7. Chọn cơ chế mở rộng
 

@@ -2,15 +2,16 @@
 
 > Nhận ra đề đang hỏi loại gì, tự đoán hình dạng đáp án trước khi đọc các lựa chọn, rồi dùng mẹo để loại phần còn lại.
 
-Các con số trong bài đếm trên ba bộ đề luyện, đã bỏ câu trùng:
+Các con số trong bài đếm trên bốn bộ đề luyện, đã bỏ câu trùng:
 
 | | Mảng | Số câu | Số lựa chọn | Chọn bừa một lựa chọn |
 |---|---|---|---|---|
 | **Bộ 1** | Agents and Workflows | 175 | 715 | đúng 27% |
 | **Bộ 2** | Applications and Integration | 268 | 1113 | đúng 29% |
 | **Bộ 3** | Model Selection and Optimization | 150 | 618 | đúng 28% |
+| **Bộ 4** | Prompt and Context Engineering | 139 | 573 | đúng 28% |
 
-**Giới hạn:** số liệu đếm bằng từ khoá nên là ước lượng, và mới có ba mảng. Bảng ở mục 3 so bộ 1 với bộ 2; bộ 3 có [bảng riêng](#riêng-bộ-3-chọn-model-và-tối-ưu). Đề thật có thể khác. Các ví dụ dưới đây là tự soạn, không phải câu trong đề.
+**Giới hạn:** số liệu đếm bằng từ khoá nên là ước lượng, và mới có bốn mảng. Bảng ở mục 3 so bộ 1 với bộ 2; [bộ 3](#riêng-bộ-3-chọn-model-và-tối-ưu) và [bộ 4](#riêng-bộ-4-prompt-và-context) có bảng riêng. Đề thật có thể khác. Các ví dụ dưới đây là tự soạn, không phải câu trong đề.
 
 **Bài học từ việc đo hai lần:** nhiều mẹo rất mạnh ở bộ 1 lại gần như vô dụng ở bộ 2. Chỉ mẹo *cặp sinh đôi* (mục 4) giữ nguyên sức mạnh ở cả hai.
 
@@ -155,6 +156,35 @@ Mẫu của mỗi dòng còn nhỏ, nên hãy nhớ cột "Vì sao" hơn là con
 
 **Đọc kỹ vế "without", "while still", "keeps".** Khoảng một phần năm số câu (30 / 150) có điều kiện này ở câu hỏi cuối, và nó loại được một hai lựa chọn trước khi bạn phải tính toán. Xem bảng "mà không..." ở [bài 05](05_model_selection_optimization.md#chọn-đòn-bẩy-nào).
 
+### Riêng bộ 4: prompt và context
+
+Mảng này hỏi đi hỏi lại một chuyện: **model đang thiếu gì, hoặc đang thấy thừa gì?** Tìm ra rồi thì đáp án gần như tự lộ.
+
+| Lựa chọn nói rằng... | Đúng / xuất hiện | Vì sao |
+|---|---|---|
+| Tăng giới hạn, đổi sang model hoặc cửa sổ lớn hơn | 0 / 48 | Thứ gây nhiễu vẫn nằm đó |
+| Hạ temperature | 0 / 15 | Đổi mức ngẫu nhiên, không thêm thông tin |
+| Viết hoa, nhấn mạnh, nhắc lại ở nhiều chỗ | gần như không, 30 lần | Model đã đọc rồi, chỉ là câu đó không đủ rõ |
+| Xoá ký hiệu, cắt chữ bằng code sau khi nhận | 0 / 8 | Che triệu chứng |
+| Hứa "always", "guarantee", "every possible" | 0 / 6 | Prompt không bảo đảm được |
+| Thêm **nhiều** ví dụ hơn | 2 / 15 | Thường thiếu đa dạng, không thiếu số lượng |
+| Dùng `/compact` hoặc compaction | 12 / 37 | Đúng khi lịch sử còn ích. Xem [bảng so sánh](03_claude_code.md#compact-hay-clear) |
+| Giao cho subagent | 10 / 20 | Đúng khi output dài mà chỉ cần kết luận |
+| Thẻ XML | 12 / 20 | Đúng khi model lẫn dữ liệu với chỉ dẫn |
+
+**Bốn câu hỏi để giải nhanh:**
+
+1. **Luật đang mâu thuẫn hay đang thiếu?** Hai luật chọi nhau thì gộp lại kèm điều kiện. Thiếu thì bổ sung lý do, tiêu chí hoặc ví dụ.
+2. **Thứ gì chiếm chỗ nhiều nhất trong context?** Output tool, thinking cũ, hay lịch sử không liên quan. Mỗi thứ một cách dọn. Cache không dọn gì cả.
+3. **Thông tin mất ở bước nào?** Mất khi tóm tắt thì đưa ra file hoặc system prompt. Mất khi cắt đoạn thì thêm bối cảnh cho đoạn.
+4. **Khi không đọc được kết quả thì code làm gì?** Lựa chọn nào tự duyệt, tự gỡ, tự gửi trong lúc chưa chắc thì loại.
+
+**Ba kiểu bẫy riêng của mảng này:**
+
+1. **Sửa đúng một nửa.** Thêm thẻ tên nguồn nhưng vẫn để câu hỏi lên đầu. Thêm nhiều ví dụ nhưng tất cả cùng một phía. Mô tả nhãn mới nhưng chỉ chạy lại các ca vừa sai.
+2. **Dặn model làm việc nó không có dữ liệu để làm.** "Chỉ nhắc sản phẩm có bán" khi model không biết danh mục. "Trích đúng câu" khi khối nguồn dài cả chương.
+3. **Kết quả giống nhau bị coi là đúng.** Chạy ba lần ra cùng con số, model tự chấm 9/10: không cái nào chứng minh con số có trong tài liệu.
+
 ### Nhóm câu bị bỏ trống ở bộ 1 và 2
 
 Phân tích thêm 172 câu chưa làm (9 câu bộ 1, 163 câu bộ 2). Chúng hay rơi vào sáu nhóm dưới đây, phần lớn là chuyện vận hành chứ không phải viết prompt:
@@ -188,6 +218,8 @@ Phân tích thêm 172 câu chưa làm (9 câu bộ 1, 163 câu bộ 2). Chúng h
 
 Khi hai lựa chọn có câu chữ gần giống nhau, đáp án đúng nằm trong cặp đó ở **27 / 28 câu** của bộ 1 và **22 / 23 câu** của bộ 2. Chỉ một phần nhỏ số câu có cặp như vậy, nhưng gặp thì rất đáng tin. Người ra đề viết đáp án đúng, rồi đổi một chi tiết để làm bẫy.
 
+Bộ 4 ít cặp như vậy hơn hẳn. Tính các cặp trùng nhau từ một nửa số từ trở lên thì có 9 câu, và đáp án đúng nằm trong cặp ở 8 câu.
+
 Cách làm: bỏ qua phần giống nhau, tìm **đúng chỗ khác**, rồi hỏi chỗ khác đó ứng với ràng buộc nào trong đề.
 
 | Trục khác nhau | Chọn bên nào |
@@ -216,6 +248,13 @@ Cách làm: bỏ qua phần giống nhau, tìm **đúng chỗ khác**, rồi h�
 | Sửa `system` ở đầu / thêm message `system` ở cuối | Ở cuối, nếu phải giữ cache |
 | `model` trong định nghĩa subagent / biến môi trường | Định nghĩa, nếu chỉ một subagent đổi |
 | Managed `CLAUDE.md` / managed settings | Settings, nếu phải cưỡng chế |
+| `/compact` / `/clear` | `/clear`, nếu lịch sử toàn lần thử sai. `/compact`, nếu lịch sử còn ích |
+| Chạy lại ca vừa sai / chạy cả bộ | Cả bộ |
+| Tiêu chí ở tin nhắn đầu / ở system prompt | System prompt, nếu phiên bị tóm tắt |
+| Nhiều ví dụ hơn / ví dụ đa dạng hơn | Đa dạng hơn |
+| Xoá kết quả tool / xoá thinking cũ | Thứ nào **lớn hơn** trong context |
+| Chữ nguồn ở `context` / ở `source` | `source`, nếu cần trích dẫn |
+| Lỗi thì duyệt / lỗi thì chuyển người | Chuyển người |
 | Schema dạng mảng / các trường có tên | Trường có tên, nếu mục nào cũng phải có |
 
 ## 5. Ngoại lệ: khi mẹo quay lại cắn bạn
@@ -247,15 +286,15 @@ Phân biệt bằng một câu hỏi: *model **đã được dặn** mà vẫn l
 
 ## 6. Mẹo không có tác dụng
 
-Đo trên các câu chọn một: 157 câu ở bộ 1, 216 câu ở bộ 2, 130 câu ở bộ 3.
+Đo trên các câu chọn một: 157 câu ở bộ 1, 216 câu ở bộ 2, 130 câu ở bộ 3, 119 câu ở bộ 4.
 
-| Mẹo truyền miệng | Bộ 1 | Bộ 2 | Bộ 3 |
-|---|---|---|---|
-| Chọn câu dài nhất | đúng 17% | đúng 20% | đúng 21% |
-| Chọn câu ngắn nhất | đúng 22% | đúng 19% | đúng 15% |
-| Thiên về một chữ cái | A 41, B 38, C 43, D 35 | A 63, B 56, C 42, D 55 | A 30, B 35, C 38, D 27 |
+| Mẹo truyền miệng | Bộ 1 | Bộ 2 | Bộ 3 | Bộ 4 |
+|---|---|---|---|---|
+| Chọn câu dài nhất | đúng 17% | đúng 20% | đúng 21% | đúng 21% |
+| Chọn câu ngắn nhất | đúng 22% | đúng 19% | đúng 15% | đúng 15% |
+| Thiên về một chữ cái | A 41, B 38, C 43, D 35 | A 63, B 56, C 42, D 55 | A 30, B 35, C 38, D 27 | A 29, B 21, C 27, D 42 |
 
-Cả ba đều không hơn đoán bừa một cách đáng kể.
+Hai mẹo đầu còn thua đoán bừa. Chữ D nhiều hơn ở bộ 4, nhưng lại ít nhất ở bộ 1 và bộ 3, nên không dựa vào được.
 
 **Thấy từ kỹ thuật lạ thì chọn** cũng là mẹo hỏng. Nhiều bẫy dùng tính năng **có thật** nhưng làm việc khác, như `memory`, `background`, `strict`, `timeout`, `metadata`, `idempotentHint`.
 
@@ -281,4 +320,4 @@ Dấu hiệu lần sau:    "delegation prompt holds only..." → thiếu thông 
 
 Sau vài chục câu, dòng thứ hai sẽ lặp lại. Đó là thứ cần sửa, hơn là từng câu riêng lẻ.
 
-Luyện tiếp: [Đề mảng 1](de_mang_1.md) · [Đề mảng 2](de_mang_2.md) · [Đề mảng 5](de_mang_5.md) · [Đề trộn 60 câu](de_thi_thu.md) · [Luyện tập có đáp án](luyen_tap.md) · Tra cứu: [bài 1b](01b_agent_sdk.md) · [Từ điển](tu_dien.md)
+Luyện tiếp: [Đề mảng 1](de_mang_1.md) · [Đề mảng 2](de_mang_2.md) · [Đề mảng 5](de_mang_5.md) · [Đề mảng 6](de_mang_6.md) · [Đề trộn 60 câu](de_thi_thu.md) · [Luyện tập có đáp án](luyen_tap.md) · Tra cứu: [bài 1b](01b_agent_sdk.md) · [Từ điển](tu_dien.md)

@@ -148,6 +148,8 @@ Tin cuối cùng là `ResultMessage`. Đọc `subtype` **trước khi** dùng `r
 | `error_during_execution` | Lỗi giữa chừng | Báo lỗi, xem log |
 | `error_max_structured_output_retries` | Không ra được JSON đúng schema | Coi là thất bại |
 
+**Dùng schema (`output_format`) thì kiểm tra ba điều:** `subtype` là `success`, `is_error` không phải `True`, và `structured_output` **có mặt**. `success` chỉ nói vòng lặp đã dừng: lượt cuối bị từ chối vẫn có thể là `success`. Đừng đọc input của tool `StructuredOutput` trong stream, vì đó có thể là lần thử **đã trượt**. ([Structured outputs trong SDK](https://code.claude.com/docs/en/agent-sdk/structured-outputs#error-handling))
+
 Chỉ `success` có `result`. Lấy đoạn text cuối cùng trong stream làm câu trả lời là sai: khi chạm giới hạn, đó chỉ là ghi chú giữa đường. Với lỗi kiểu này, tăng `max_turns` không sửa được gốc, vì harness vẫn không biết lần chạy nào dở dang.
 
 `query()` gọi một phát sẽ ném exception **sau khi** trả kết quả lỗi, nên cần `try`.

@@ -151,7 +151,7 @@ Bài đầy đủ: [03_claude_code](03_claude_code.md)
   - [Headless và CI](03_claude_code.md#5-headless-và-ci): `claude -p` với quyền hẹp qua `--allowedTools`.
   - [Dừng một lần chạy](03_claude_code.md#dừng-một-lần-chạy): SIGTERM thoát với mã 143 và không có kết quả.
   - [GitHub Actions](03_claude_code.md#github-actions): có `prompt` thì tự chạy, không có thì chờ `@claude`.
-  - [Phiên dài](03_claude_code.md#6-quản-lý-phiên-dài): cùng việc thì `/compact`, việc khác thì `/clear`.
+  - [Phiên dài](03_claude_code.md#6-quản-lý-phiên-dài): lịch sử còn ích thì `/compact`, việc khác hoặc toàn lần thử sai thì `/clear`.
 - **Mở rộng**
   - [Chọn cơ chế](03_claude_code.md#7-chọn-cơ-chế-mở-rộng): mỗi lần phải xảy ra → hook, thỉnh thoảng mới dùng → skill, hệ thống ngoài → MCP.
   - [Skill và slash command](03_claude_code.md#skill-và-slash-command): quy trình có tác dụng phụ thì chỉ để người gọi.
@@ -216,9 +216,14 @@ Bài đầy đủ: [06_prompt_context_engineering](06_prompt_context_engineering
 
 - **Context**
   - [Phiên dài](06_prompt_context_engineering.md#2-quản-lý-context-cho-phiên-dài): xoá output tool cũ, tóm tắt lịch sử, đưa luật ra khỏi chat.
+  - [Tìm đúng thứ gây lỗi](06_prompt_context_engineering.md#tìm-đúng-thứ-gây-lỗi-trước-khi-dọn): xem thứ gì chiếm chỗ nhiều nhất rồi mới chọn cách dọn.
+  - [Xoá bằng API](06_prompt_context_engineering.md#xoá-output-tool-cũ-bằng-api): kết quả tool cũ và thinking cũ, ghi lại điều cần nhớ trước khi xoá.
 - **Prompt**
   - [Cấu trúc](06_prompt_context_engineering.md#cấu-trúc): tài liệu dài đặt trước, câu hỏi đặt sau.
   - [Sửa theo bằng chứng](06_prompt_context_engineering.md#sửa-prompt-theo-bằng-chứng): gỡ chỉ dẫn mâu thuẫn trước khi thêm chữ.
+  - [Bảy lỗi viết prompt](06_prompt_context_engineering.md#bảy-lỗi-viết-prompt-hay-gặp-trong-đề): nói điều cần làm kèm lý do, đừng chỉ cấm.
+  - [Ví dụ mẫu](06_prompt_context_engineering.md#ví-dụ-mẫu-dạy-cả-thứ-bạn-không-định-dạy): model chép cả điểm giống nhau vô tình.
+  - [Chữ nào đặt ở đâu](06_prompt_context_engineering.md#chữ-nào-đặt-ở-đâu): luật ở `system`, chữ của người dùng ở trong thẻ.
   - [Input không tin cậy](06_prompt_context_engineering.md#input-không-tin-cậy): escape rồi mới chèn vào thẻ.
 - **Output**
   - [Structured output](06_prompt_context_engineering.md#4-structured-output-và-parse-phòng-thủ): schema đúng hình dạng, không đảm bảo đúng sự thật.
@@ -227,8 +232,10 @@ Bài đầy đủ: [06_prompt_context_engineering](06_prompt_context_engineering
   - [Parse phòng thủ](06_prompt_context_engineering.md#khi-buộc-phải-parse-văn-bản-tự-do): hỏng thì báo lỗi to, không thay bằng số 0.
 - **Neo vào nguồn**
   - [Grounding](06_prompt_context_engineering.md#5-grounding-và-trích-nguồn): trích đoạn trước, trả lời sau, cho phép "không tìm thấy".
+  - [Trích dẫn rộng hay hẹp](06_prompt_context_engineering.md#trích-dẫn-rộng-hay-hẹp-là-do-cách-chia-khối): khối nguồn ngắn thì trích dẫn hẹp.
+  - [Retrieval tìm sót](06_prompt_context_engineering.md#retrieval-tìm-sót-bốn-cách-sửa-cho-bốn-nguyên-nhân): thêm bối cảnh, BM25, rerank, hoặc hỏi thẳng hệ thống đang chạy.
   - [Full-context hay retrieval](06_prompt_context_engineering.md#full-context-hay-retrieval): nhỏ và ổn định thì đưa hết kèm cache, lớn và đổi nhanh thì truy xuất.
-- **Luyện:** [câu B13–B14](luyen_tap.md#b13-prompt-edge-case) · [lab offline 6–7](../lab_offline/README.md)
+- **Luyện:** [đề mảng 6](de_mang_6.md) · [câu B13–B14](luyen_tap.md#b13-prompt-edge-case) · [lab offline 6–7](../lab_offline/README.md)
 
 ## 7. Security and Safety
 
@@ -276,12 +283,14 @@ Bài đầy đủ: [08_tools_mcp](08_tools_mcp.md)
   - [Cặp sinh đôi](dang_de.md#4-mẹo-mạnh-nhất-cặp-sinh-đôi): hai lựa chọn gần giống nhau thì so đúng chỗ khác.
   - [Ngoại lệ](dang_de.md#5-ngoại-lệ-khi-mẹo-quay-lại-cắn-bạn): model chưa được cho biết thì sửa prompt mới đúng.
   - [Riêng mảng 5](dang_de.md#riêng-bộ-3-chọn-model-và-tối-ưu): các lựa chọn gần như luôn sai, như hạ `max_tokens` để tiết kiệm.
+  - [Riêng mảng 6](dang_de.md#riêng-bộ-4-prompt-và-context): hỏi model đang thiếu gì hoặc đang thấy thừa gì.
 - **Làm đề theo thứ tự**
   1. [Đề mảng 1](de_mang_1.md): 42 câu.
   2. [Đề mảng 2](de_mang_2.md): 60 câu.
   3. [Đề mảng 5](de_mang_5.md): 60 câu.
-  4. [Luyện tập có đáp án](luyen_tap.md): 26 câu, có đủ cả 8 mảng.
-  5. [Đề trộn](de_thi_thu.md): 60 câu của mảng 1 và 2, làm sau cùng.
+  4. [Đề mảng 6](de_mang_6.md): 50 câu.
+  5. [Luyện tập có đáp án](luyen_tap.md): 26 câu, có đủ cả 8 mảng.
+  6. [Đề trộn](de_thi_thu.md): 60 câu của mảng 1 và 2, làm sau cùng.
 
 ---
 

@@ -2101,4 +2101,4 @@ Sai từ một phần ba số câu của một chủ đề trở lên thì đọ
 
 Riêng câu 8 (prefill) nằm ở phần A, "Định nghĩa các mảnh ghép".
 
-Luyện tiếp: [Đề mảng 1](de_mang_1.md) · [Đề mảng 5](de_mang_5.md) · [Đề trộn 60 câu](de_thi_thu.md) · [Dạng đề và mẹo chọn](dang_de.md) · [Từ điển](tu_dien.md)
+Luyện tiếp: [Đề mảng 1](de_mang_1.md) · [Đề mảng 5](de_mang_5.md) · [Đề mảng 6](de_mang_6.md) · [Đề trộn 60 câu](de_thi_thu.md) · [Dạng đề và mẹo chọn](dang_de.md) · [Từ điển](tu_dien.md)

@@ -90,6 +90,9 @@ Từ rẻ và chắc nhất trở đi:
 2. **LLM-as-judge**: chất lượng khó viết thành code (giọng điệu, đầy đủ).
 3. **Con người**: chuẩn gốc, đắt. Dùng để tạo nhãn và để kiểm tra judge.
 
+### Đừng hỏi lại ngay trong hội thoại đã viết ra nó
+Model vừa viết quyết định, rồi được hỏi "đúng chưa?", thì dễ đồng ý với chính nó: context toàn lý lẽ ủng hộ quyết định đó. Muốn bắt lỗi thì gọi **một request riêng**, chỉ đưa chính sách, bản nháp và **danh sách ngoại lệ cần soát**, rồi yêu cầu chỉ ra kết luận không có căn cứ.
+
 ### Judge cũng là model cần được xác thực
 1. Cho người gán nhãn một mẫu.
 2. Cho judge chấm cùng mẫu, đo **mức đồng thuận**.
