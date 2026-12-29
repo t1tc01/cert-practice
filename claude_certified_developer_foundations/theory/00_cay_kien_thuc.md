@@ -162,7 +162,7 @@ Bài đầy đủ: [05_model_selection_optimization](05_model_selection_optimiza
 - **Cách model sinh chữ**
   - [Đếm token](05_model_selection_optimization.md#token-và-đếm-token): đếm lại cho đúng model đích.
   - [Ngân sách context](05_model_selection_optimization.md#ngân-sách-context-đếm-cả-request): system, tool, ảnh, lịch sử cộng chỗ cho output phải vừa cửa sổ.
-  - [Sampling](05_model_selection_optimization.md#sampling): temperature 0 vẫn không cho kết quả giống hệt.
+  - [Sampling](05_model_selection_optimization.md#sampling): temperature 0, cache hay ghim model đều không cho kết quả giống hệt.
   - [Thinking và effort](05_model_selection_optimization.md#thinking-và-effort): thinking tính tiền như output và nằm trong `max_tokens`.
   - [Thinking theo từng model](05_model_selection_optimization.md#thinking-theo-từng-model): Haiku 4.5 dùng `budget_tokens`, model mới dùng `adaptive`.
   - [Đọc response có thinking](05_model_selection_optimization.md#đọc-response-có-thinking): chọn khối theo `type`; thinking bị ẩn vẫn tính tiền.
@@ -180,13 +180,14 @@ Bài đầy đủ: [05_model_selection_optimization](05_model_selection_optimiza
   - [Chuyển model](05_model_selection_optimization.md#chuyển-sang-model-mới-thứ-gì-sẽ-hỏng): prefill, sampling, `budget_tokens`, ép tool là các chỗ hay bị 400.
 - **Giảm chi phí**
   - [Tối ưu chi phí](05_model_selection_optimization.md#3-tối-ưu-chi-phí): đọc `usage` trước, xử lý nguồn tốn nhất trước.
+  - [Chọn đòn bẩy](05_model_selection_optimization.md#chọn-đòn-bẩy-nào): token nào tốn nhất, có ai chờ không, rồi mới chọn cache, batch, hạ tier hay viết ngắn lại.
   - [Điều tra hoá đơn](05_model_selection_optimization.md#dự-báo-và-điều-tra-hoá-đơn): Usage and Cost API theo workspace, log `usage` theo tính năng.
   - [Prompt caching](05_model_selection_optimization.md#4-prompt-caching-từ-gốc): khớp prefix từng byte, thứ ổn định đặt trước.
   - [Đặt breakpoint](05_model_selection_optimization.md#đặt-breakpoint): ở cuối phần ổn định, phần hay đổi nằm phía sau.
   - [Chọn TTL](05_model_selection_optimization.md#chọn-ttl-theo-khoảng-cách-giữa-hai-request): cách nhau 5 phút tới 1 giờ thì dùng `ttl: "1h"`.
   - [Kẻ phá cache](05_model_selection_optimization.md#kẻ-phá-cache-thầm-lặng): thời gian ở đầu prompt, đổi bộ tool, đổi model.
   - [Đọc bệnh từ `usage`](05_model_selection_optimization.md#đọc-bệnh-từ-usage): ghi hoài mà không đọc là prefix đổi hoặc quá TTL.
-- **Luyện:** [câu B10–B12](luyen_tap.md#b10-model-test-không-ổn-định) · [lab offline 5](../lab_offline/README.md)
+- **Luyện:** [đề mảng 5](de_mang_5.md) · [câu B10–B12](luyen_tap.md#b10-model-test-không-ổn-định) · [lab offline 5](../lab_offline/README.md)
 
 ## 6. Prompt and Context Engineering
 
@@ -250,11 +251,13 @@ Bài đầy đủ: [08_tools_mcp](08_tools_mcp.md)
   - [Mẹo loại](dang_de.md#3-mẹo-loại-kèm-số-liệu): giúp nghi ngờ đúng chỗ, không thay được kiến thức.
   - [Cặp sinh đôi](dang_de.md#4-mẹo-mạnh-nhất-cặp-sinh-đôi): hai lựa chọn gần giống nhau thì so đúng chỗ khác.
   - [Ngoại lệ](dang_de.md#5-ngoại-lệ-khi-mẹo-quay-lại-cắn-bạn): model chưa được cho biết thì sửa prompt mới đúng.
+  - [Riêng mảng 5](dang_de.md#riêng-bộ-3-chọn-model-và-tối-ưu): các lựa chọn gần như luôn sai, như hạ `max_tokens` để tiết kiệm.
 - **Làm đề theo thứ tự**
   1. [Đề mảng 1](de_mang_1.md): 33 câu.
   2. [Đề mảng 2](de_mang_2.md): 36 câu.
-  3. [Luyện tập có đáp án](luyen_tap.md): 26 câu, có đủ cả 8 mảng.
-  4. [Đề trộn](de_thi_thu.md): 60 câu của mảng 1 và 2, làm sau cùng.
+  3. [Đề mảng 5](de_mang_5.md): 40 câu.
+  4. [Luyện tập có đáp án](luyen_tap.md): 26 câu, có đủ cả 8 mảng.
+  5. [Đề trộn](de_thi_thu.md): 60 câu của mảng 1 và 2, làm sau cùng.
 
 ---
 

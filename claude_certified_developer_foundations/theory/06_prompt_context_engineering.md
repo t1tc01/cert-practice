@@ -56,6 +56,7 @@ user:    <document>tài liệu dài</document>      ← dữ liệu trước
 - **Cụ thể và sớm.** "Tối đa 3 câu, tiếng Việt, không nêu giá" thay cho "ngắn gọn thôi".
 - **Nói điều cần làm**, không chỉ điều cấm. "Viết thành đoạn văn" tốt hơn "đừng dùng gạch đầu dòng".
 - **Nêu lý do.** "Không dùng dấu ba chấm vì văn bản sẽ được máy đọc thành tiếng" giúp model suy rộng đúng.
+- **Định nghĩa từng nhãn** khi phân loại. Chỉ đưa mã như `L-ESC-2` thì model phải đoán nghĩa, và nhãn hiếm hay bị lẫn. Viết rõ: nhãn này gồm những gì, khác nhãn gần giống ở điểm nào, dùng vào việc gì.
 - **3–5 ví dụ đa dạng** trong thẻ `<example>`, gồm cả edge case. Ví dụ toàn cùng một kiểu thì model bắt chước luôn cái kiểu đó.
 
 ### Sửa prompt theo bằng chứng

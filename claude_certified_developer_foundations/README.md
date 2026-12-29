@@ -23,6 +23,7 @@ Xem toàn cảnh ở [Mục 0: Cây kiến thức](theory/00_cay_kien_thuc.md), 
 | – | Ôn tập: 26 câu có đáp án | [luyen_tap](theory/luyen_tap.md) | – |
 | – | Đề ôn mảng 1: 33 câu, có ví dụ code | [de_mang_1](theory/de_mang_1.md) | – |
 | – | Đề ôn mảng 2: 36 câu, có ví dụ code | [de_mang_2](theory/de_mang_2.md) | – |
+| – | Đề ôn mảng 5: 40 câu, có ví dụ code | [de_mang_5](theory/de_mang_5.md) | – |
 | – | Đề trộn các mảng: 60 câu, có ví dụ code | [de_thi_thu](theory/de_thi_thu.md) | – |
 
 `lab_offline` không cần API key. Ba lab còn lại gọi API thật và tốn tiền (trừ các bài trên giấy và bài hook).

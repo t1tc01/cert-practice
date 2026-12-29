@@ -43,6 +43,12 @@ if dem + MAX_TOKENS > CUA_SO:
 | `stop_reason: model_context_window_exceeded` | Input vừa, nhưng output viết tới lúc **đầy cửa sổ** | Chia nhỏ input. Tăng `max_tokens` vô ích |
 | `stop_reason: max_tokens` | Chạm trần output bạn đặt | Tăng `max_tokens`, hoặc hạ effort |
 
+**Ba lưu ý khi đếm:**
+
+- **Đừng thay bằng hệ số khác.** "Số từ × 1,3" hay "hệ số cũ × 1,3" vẫn là đoán. Mỗi tài liệu lệch một kiểu, nên phải đếm từng request bằng model đích.
+- **Cache không giải phóng chỗ.** Token đọc từ cache rẻ hơn nhưng vẫn nằm trong context window.
+- `count_tokens` không nhận ảnh hay PDF gửi bằng URL hoặc `file_id` (hãy gửi base64), và không nhận request có server tool như web search.
+
 Thêm tool là thêm input, kể cả khi model chưa gọi tool nào: tên, mô tả và schema đều tính token, và API chèn thêm một đoạn system prompt hướng dẫn dùng tool.
 
 ### Sampling
@@ -59,6 +65,17 @@ Ba điều phải nhớ:
 
 Hệ quả cho test: assert trên **cấu trúc hoặc tiêu chí**, chạy nhiều lần, không so chuỗi y hệt.
 
+**Cùng một request mà lúc ra nhãn này, lúc ra nhãn khác?** Đó là do lấy mẫu, không phải SDK sửa request. Những thứ sau **không** làm output giống hệt nhau:
+
+| Đáp án nghe hợp lý | Sự thật |
+|---|---|
+| Đặt `seed` cố định | Messages API không có tham số này |
+| Bật prompt caching | Cache chỉ lưu phần đọc prompt, không đụng tới việc sinh chữ |
+| Đổi API key giữa các lần gọi | API không nhớ gì giữa các request |
+| Ghim ID model | Giữ cho model không đổi, nhưng mỗi lần vẫn lấy mẫu lại |
+
+Việc nên làm: đo tỷ lệ nhất quán trên tập có nhãn, rồi thêm ví dụ cho các ca nằm giữa hai nhãn. So hai bản prompt thì chạy **mỗi ca nhiều lần**, so tỷ lệ đạt và tỷ lệ lỗi nặng.
+
 ### Thinking và effort
 - **Thinking**: model viết ra phần suy luận trước khi trả lời. Token thinking tính tiền như output và **tính vào `max_tokens`**. `max_tokens` nhỏ có thể bị dùng hết trước khi có chữ nào hiển thị.
 - **Adaptive thinking**: model tự quyết định có nghĩ không và nghĩ bao nhiêu, `thinking={"type": "adaptive"}`.
@@ -73,12 +90,13 @@ Hệ quả cho test: assert trên **cấu trúc hoặc tiêu chí**, chạy nhi�
 
 Đổi thinking hoặc effort giữa chừng có thể làm mất cache. Hãy cố định theo từng loại tác vụ.
 
-Bốn điều hay bị hỏi về effort:
+Năm điều hay bị hỏi về effort:
 
 - **Effort chỉnh cả số lần gọi tool**, không riêng thinking. Agent nghiên cứu bị đặt `low` sẽ tìm ít hơn, bỏ bước kiểm tra chéo, mà câu trả lời vẫn trôi chảy. Đặt effort riêng cho từng tính năng, đừng dùng chung một cấu hình.
 - **Effort là gợi ý, `max_tokens` mới là trần cứng.** Ở `low`, model vẫn có thể nghĩ khi gặp câu khó.
 - **Hạ effort không làm câu trả lời ngắn lại bao nhiêu.** Phần chữ dài thì sửa prompt: "chỉ trả nhãn và một câu lý do".
 - **Mức mặc định khác nhau theo model** (bảng dưới). Đổi model mà không ghi effort thì chất lượng có thể tụt, dù code không đổi. Luôn ghi rõ effort.
+- **`adaptive` không phải một mức effort.** `adaptive` là giá trị của `thinking`. Effort chỉ có `low`, `medium`, `high`, `xhigh`, `max`, và có tác dụng kể cả khi không bật thinking.
 
 ### Thinking theo từng model
 
@@ -195,6 +213,11 @@ chi phí mỗi việc thành công = tổng tiền API / số việc hoàn thàn
 
 "Mới hơn" hay "lớn hơn" không tự động là "tốt hơn cho prompt của tôi". Alias trôi lấy mất quyền quyết định thời điểm hành vi thay đổi.
 
+**Hai loại phiên bản, đừng lẫn:**
+
+- **ID model** quyết định model nào trả lời. Từ thế hệ 4.6, ID **không có ngày** (`claude-opus-5-6`) đã là một bản cố định, không tự trôi. Thế hệ 4.5 trở về trước thì bản cố định có ngày, còn tên ngắn như `claude-haiku-4-5` là alias.
+- **`anthropic-version`** là phiên bản của **API**, không gắn với model. Đổi model không cần đổi header này.
+
 **Bộ regression phải giống traffic thật.** Hai kiểu lọt lưới hay gặp trong đề:
 
 - Bộ test do lập trình viên tự viết lúc ra mắt, thiếu các kiểu input đang phổ biến → lấy mẫu từ **traffic gần đây**, có đáp án đã xác nhận.
@@ -250,6 +273,29 @@ Bật cache xong mà chỉ nhìn `input_tokens`, bạn sẽ thấy số rất nh
 | Không ai chờ | **Batch** (−50%) |
 | Việc dễ chạy trên model to | Đổi tier cho bước đó |
 
+### Chọn đòn bẩy nào
+
+Hỏi theo thứ tự, trước khi đọc các lựa chọn:
+
+1. **Loại token nào chiếm nhiều tiền nhất?** Cách chữa phải đụng đúng loại đó. Output lớn thì cache không giúp gì.
+2. **Có ai đang chờ kết quả không?** Có thì loại batch ngay, dù nó rẻ một nửa.
+3. **Phần nào lặp lại y hệt giữa các request?** Đó là phần đáng cache.
+4. **Phần nào sinh ra mà không ai dùng?** Bỏ trong prompt.
+
+| Phát hiện | Cách chữa | Đừng chọn |
+|---|---|---|
+| Câu hỏi có/không chạy trên model đắt nhất | Hạ tier | Cache |
+| Viết 600 chữ, màn hình hiện 80 chữ | Yêu cầu output ngắn lại | Hạ `max_tokens` |
+| Viết ba bản nháp, chỉ lưu một | Yêu cầu một bản | Cache, batch |
+| Cùng sổ tay dài đi kèm mọi câu hỏi | Cache | Batch, nếu có người chờ |
+| Việc 2 giờ sáng gọi từng request thường | Batch | Hạ tier |
+
+**Hạ `max_tokens` không phải cách tiết kiệm.** Nó không làm model viết ngắn hơn, chỉ cắt ngang câu trả lời. Bạn trả tiền cho token đã sinh, không phải cho trần đã đặt.
+
+**Batch chỉ đổi giá và thời gian chờ.** Nó không bỏ giới hạn kích thước request và không dùng tokenizer khác.
+
+### Vài điểm về giá
+
 - **Token output đắt hơn token input**, thường gấp 5 lần. Dự báo mà áp giá input cho tất cả thì luôn thấp hơn hoá đơn.
 - **Batch và caching cộng dồn được.** Việc qua đêm có chung một khối dài thì dùng cả hai. Batch có thể chạy quá 5 phút, nên cân nhắc TTL 1 giờ.
 - **Haiku 5.5 có hai mức giá:** prompt trên 100.000 token bị tính giá cao hơn cho **cả request**, và token đọc từ cache vẫn được đếm vào mốc đó. Các model 1M khác giữ một mức giá.
@@ -266,7 +312,7 @@ Bật cache xong mà chỉ nhìn `input_tokens`, bạn sẽ thấy số rất nh
 | Workspace, model hay loại token nào tăng? | **Usage and Cost API**, nhóm theo từng chiều. Cần Admin API key |
 | Tính năng nào trong app tăng? | Log `usage` **theo từng tính năng**, hoặc tách key/workspace |
 | Token như cũ mà tiền tăng? | Có ai bật fast mode không: nhóm theo `speed`, xem `usage.speed` |
-| Bật fallback khi bị từ chối, tiền không khớp? | Cộng từng mục trong `usage.iterations` theo giá của **model ở mục đó**. `usage` ngoài cùng chỉ là lượt được trả về |
+| Bật fallback khi bị từ chối, tiền không khớp? | Cộng từng mục trong `usage.iterations` theo giá của **model ở mục đó**. `usage` ngoài cùng chỉ là lượt được trả về. Lượt bị từ chối giữa chừng vẫn bị tính tiền; từ chối trước khi viết chữ nào thì tuỳ loại |
 
 ## 4. Prompt caching từ gốc
 
@@ -336,7 +382,7 @@ response = client.messages.create(
 | Đổi `effort` hoặc thinking theo từng lượt | Giữ một mức cho cả hội thoại |
 | Đổi qua lại `speed` thường và nhanh | Chọn một tốc độ cho cả hội thoại |
 | Bắn 50 request cold cùng lúc | Gửi **một** request trước để ghi cache, bắt đầu nhận response rồi gửi phần còn lại |
-| Một lượt thêm hơn 20 khối | Thêm breakpoint ở giữa |
+| Một lượt thêm hơn 20 khối | Thêm breakpoint ở khối cuối của lượt trước. TTL 1 giờ hay automatic caching không chữa được, vì cache còn đó nhưng ngoài tầm dò |
 
 **Kiểm chứng:** `cache_read_input_tokens` phải lớn hơn 0 từ lần thứ hai.
 
@@ -349,6 +395,8 @@ response = client.messages.create(
 | 0 | Không đổi | **Tăng dần** | Chỉ cache system prompt, lịch sử vẫn trả giá đầy đủ | Thêm breakpoint ở khối mới nhất |
 | Tăng vọt ở vài lượt | Tụt về 0 ở lượt đó | Nhỏ | Một lượt thêm quá 20 khối | Thêm breakpoint ở cuối lượt trước |
 | Nhỏ | Rất lớn | Nhỏ | Cache tốt, nhưng context sắp đầy | Xoá output tool cũ, tóm tắt |
+
+Nhiều `tool_use` liền nhau chỉ tính là một vị trí, nhiều `tool_result` liền nhau cũng vậy. Vì thế lượt gọi tool song song ít khi vượt 20. Lượt xen kẽ chữ, gọi tool, kết quả mới hay vượt.
 
 ## 5. Ví dụ giải đề
 
@@ -368,6 +416,9 @@ Dòng thời gian đổi theo giây và nằm đầu prefix, nên không lần n
 6. Nhân viên hỏi mỗi 20 phút trên cùng một sổ tay dài. Lần nào cũng ghi cache. Bỏ cache hay đổi TTL?
 7. Câu trả lời khoảng 600 token mà `output_tokens` là 3.800, khối thinking thì trống. Có bị tính nhầm không?
 8. Code đọc `content[1]` chạy đúng với câu khó, hỏng với câu ngắn. Vì sao?
+9. Trực tổng đài hỏi trên cùng một sổ tay, 25 phút một câu, và ngồi chờ trả lời. Chuyển sang batch để giảm nửa giá được không?
+10. Prompt sắp đầy cửa sổ. Đặt cache cho tài liệu dài có tạo thêm chỗ không?
+11. Việc chạy đêm viết ba bản nháp nhưng chỉ lưu bản đầu, một nửa output là thinking. Giảm tiền bằng cách nào?
 
 <details><summary>Đáp án</summary>
 
@@ -379,6 +430,9 @@ Dòng thời gian đổi theo giây và nằm đầu prefix, nên không lần n
 6. Đổi TTL sang 1 giờ. Bỏ cache thì hết phí ghi, nhưng vẫn trả giá đầy đủ cho cả sổ tay ở mọi câu hỏi.
 7. Không. Phần còn lại là thinking bị ẩn, vẫn tính như output. Muốn giảm thì hạ effort và kiểm tra lại bằng eval.
 8. Câu ngắn không có khối thinking nên chữ nằm ở `content[0]`. Chọn khối theo `type`.
+9. Không. Có người chờ nên không dùng batch. Request cách nhau 25 phút thì đổi TTL sang 1 giờ.
+10. Không. Cache giảm giá chứ không giảm số token trong cửa sổ. Phải chia nhỏ hoặc bớt nội dung.
+11. Bỏ hai bản nháp thừa trong prompt, và hạ effort nếu eval vẫn đạt. Hạ `max_tokens` sẽ cắt ngang bản nháp.
 </details>
 
 ## Khác biệt với đề luyện
@@ -392,4 +446,4 @@ Dòng thời gian đổi theo giây và nằm đầu prefix, nên không lần n
 - [Effort](https://platform.claude.com/docs/en/build-with-claude/effort) · [Adaptive thinking](https://platform.claude.com/docs/en/build-with-claude/adaptive-thinking) · [Task budget](https://platform.claude.com/docs/en/build-with-claude/task-budgets) · [Fast mode](https://platform.claude.com/docs/en/build-with-claude/fast-mode)
 - [Đếm token](https://platform.claude.com/docs/en/build-with-claude/token-counting) · [Context window](https://platform.claude.com/docs/en/build-with-claude/context-windows) · [Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) · [Usage and Cost API](https://platform.claude.com/docs/en/manage-claude/usage-cost-api)
 
-Tiếp theo: [Mảng 6: Prompt and Context Engineering](06_prompt_context_engineering.md)
+Luyện: [Đề ôn mảng 5](de_mang_5.md) (40 câu có ví dụ code). Tiếp theo: [Mảng 6: Prompt and Context Engineering](06_prompt_context_engineering.md)

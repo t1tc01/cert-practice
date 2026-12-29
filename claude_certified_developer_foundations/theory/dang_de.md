@@ -2,14 +2,15 @@
 
 > Nhận ra đề đang hỏi loại gì, tự đoán hình dạng đáp án trước khi đọc các lựa chọn, rồi dùng mẹo để loại phần còn lại.
 
-Các con số trong bài đếm trên hai bộ đề luyện, đã bỏ câu trùng:
+Các con số trong bài đếm trên ba bộ đề luyện, đã bỏ câu trùng:
 
 | | Mảng | Số câu | Số lựa chọn | Chọn bừa một lựa chọn |
 |---|---|---|---|---|
 | **Bộ 1** | Agents and Workflows | 175 | 715 | đúng 27% |
 | **Bộ 2** | Applications and Integration | 268 | 1113 | đúng 29% |
+| **Bộ 3** | Model Selection and Optimization | 150 | 618 | đúng 28% |
 
-**Giới hạn:** số liệu đếm bằng từ khoá nên là ước lượng, và mới có hai mảng. Đề thật có thể khác. Các ví dụ dưới đây là tự soạn, không phải câu trong đề.
+**Giới hạn:** số liệu đếm bằng từ khoá nên là ước lượng, và mới có ba mảng. Bảng ở mục 3 so bộ 1 với bộ 2; bộ 3 có [bảng riêng](#riêng-bộ-3-chọn-model-và-tối-ưu). Đề thật có thể khác. Các ví dụ dưới đây là tự soạn, không phải câu trong đề.
 
 **Bài học từ việc đo hai lần:** nhiều mẹo rất mạnh ở bộ 1 lại gần như vô dụng ở bộ 2. Chỉ mẹo *cặp sinh đôi* (mục 4) giữ nguyên sức mạnh ở cả hai.
 
@@ -82,13 +83,17 @@ Rồi đối chiếu ràng buộc về nơi chạy:
 
 > *Phiên mới mất một giờ đọc lại code, **và** tính năng đánh dấu xong thì chạy hỏng.* Lỗi một cần nhật ký tiến độ. Lỗi hai cần kiểm tra end-to-end trước khi đánh dấu. Hai lựa chọn cùng nói về nhật ký thì chắc chắn có một cái sai.
 
+**Chấm từng lựa chọn một, đừng chấm theo cặp.** Lỗi hay gặp nhất là chọn đúng một cái rồi lấy đại cái thứ hai cho đủ. Với mỗi lựa chọn, hỏi: "câu này tự nó đúng không, và nó chữa lỗi số mấy?" Lựa chọn không chữa lỗi nào trong đề thì loại, dù nội dung có vẻ hay.
+
+Đề ghi **"Select ALL"** (thường là dạng ghép cặp) không cho biết có mấy đáp án. Xét từng dòng như một câu đúng/sai riêng.
+
 Chọn xong, thử bỏ từng cái: nếu bỏ đi mà vẫn đủ chữa cả hai lỗi, bạn đang chọn trùng.
 
 ### Dạng E: hiểu cơ chế
 Mẹo ít tác dụng ở đây, cần thuộc quy tắc. Ôn [bài 1b](01b_agent_sdk.md): thứ tự xét quyền, thứ tự ưu tiên giữa các hook, `allowed_tools` không cấm gì, subagent không thấy hội thoại. Với câu về API, ôn [mảng 2, phần A](02_applications_integration.md): event streaming, vòng lặp tool, giới hạn của schema.
 
 ### Đề có SCENARIO dài
-Cả hai bộ đều có khoảng 40 câu mở đầu bằng một đoạn bối cảnh, dùng lại cho nhiều câu. Đọc phần QUESTION trước, rồi quay lại bối cảnh **chỉ để tìm ràng buộc**. Thường có một chi tiết quyết định giữa hai lựa chọn cuối, ví dụ "mạng yếu" nghĩa là tool phải chạy ở backend, không phải trên thiết bị.
+Bộ 1 và bộ 2 đều có khoảng 40 câu mở đầu bằng một đoạn bối cảnh, dùng lại cho nhiều câu. Đọc phần QUESTION trước, rồi quay lại bối cảnh **chỉ để tìm ràng buộc**. Thường có một chi tiết quyết định giữa hai lựa chọn cuối, ví dụ "mạng yếu" nghĩa là tool phải chạy ở backend, không phải trên thiết bị.
 
 ## 3. Mẹo loại, kèm số liệu
 
@@ -121,6 +126,28 @@ Nhóm nên nghiêng về:
 `PreToolUse` sai thường vì cấu hình: matcher là đường dẫn, trả `ask` khi cần ép giá trị, trông vào thứ tự đăng ký, hoặc ghi log trước khi biết việc có thành công.
 
 Ở bộ 1, cả bốn đáp án đúng có nhắc tới hạng model đều là **giao việc đơn giản cho model rẻ hơn**, không phải đổi sang model mạnh hơn.
+
+### Riêng bộ 3: chọn model và tối ưu
+
+Mảng này có nhiều câu hỏi "giảm chi phí nhiều nhất" (17 / 150 câu). Hầu hết giải được bằng hai câu hỏi: **loại token nào lớn nhất**, và **có ai đang chờ không**.
+
+| Lựa chọn nói rằng... | Đúng / xuất hiện | Vì sao |
+|---|---|---|
+| Hạ `max_tokens` để tiết kiệm, để nhanh hơn hoặc để có thêm chỗ | 0 / 15 | Chỉ cắt ngang câu trả lời |
+| Ước lượng token bằng hệ số, số ký tự hoặc số từ | 0 / 9 | Phải dùng `count_tokens` với model đích |
+| Cache làm trống context, hoặc làm output giống hệt | 0 / 7 | Cache chỉ đổi giá và độ trễ |
+| Chọn theo benchmark công khai | 0 / 5 | Không đo việc của bạn |
+| Chuyển cả hệ thống lên tier cao hơn | 1 / 12 | Chỉ đúng khi eval cho thấy tier dưới không đạt |
+| Tăng `max_tokens` | 4 / 21 | Chỉ đúng khi câu trả lời bị cắt vì chạm trần này |
+| Chuyển sang batch | 7 / 22 | Cả 7 lần đúng đều **không có ai chờ** |
+
+Mẫu của mỗi dòng còn nhỏ, nên hãy nhớ cột "Vì sao" hơn là con số.
+
+**Ba kiểu bẫy riêng của mảng này:**
+
+1. **Bịa ra cách API hoạt động.** "Tool chỉ tính tiền khi được gọi", "API nhớ các lần gọi trước theo key", "batch không giới hạn kích thước", "lượt bị từ chối luôn miễn phí". Gặp một luật chưa từng thấy trong tài liệu thì nghi ngờ trước.
+2. **Đo sai đơn vị.** Giá mỗi token hay mỗi request nghe hợp lý, nhưng đề có "nhiều lượt hơn", "phải chạy lại" thì phải tính **tiền trên mỗi việc hoàn thành**.
+3. **Sửa trước khi biết nguyên nhân.** Đề hỏi "vì sao hoá đơn tăng" thì chọn cách **tách số liệu**, chưa chọn cách cắt giảm.
 
 ### Các mẹo này đủ để đậu không?
 **Không.** Thử loại máy móc theo cả bảng rồi đoán bừa trong phần còn lại, ở các câu chọn một:
@@ -171,6 +198,8 @@ Phân biệt bằng một câu hỏi: *model **đã được dặn** mà vẫn l
 
 **Sửa `CLAUDE.md` hoặc system prompt đúng** khi đề hỏi *chỉ dẫn nên nằm ở đâu*: quy ước cho cả đội, persona, một nguồn chung thay cho nhiều bản sao. Nếu đề có chữ "must" hay "reliably prevents" thì quay về cưỡng chế bằng code.
 
+**Chuyển sang batch đúng** khi đề nói rõ không ai chờ: "overnight", "results are read on Monday". Chỉ cần có người ngồi chờ thì batch sai, dù đề đang hỏi về chi phí.
+
 **Tăng `max_tokens` đúng** khi trace ghi `stop_reason` là `max_tokens`, kể cả khi phần thinking đã ăn hết trần. Lúc đó chính cái trần là gốc lỗi.
 
 **Retry đúng** với lỗi tạm thời: 429 theo `retry-after`, 529 và lỗi giữa luồng thì backoff, có giới hạn số lần. **Sai** với 400, 404 và các lỗi do request.
@@ -183,13 +212,13 @@ Phân biệt bằng một câu hỏi: *model **đã được dặn** mà vẫn l
 
 ## 6. Mẹo không có tác dụng
 
-Đo trên các câu chọn một: 157 câu ở bộ 1, 216 câu ở bộ 2.
+Đo trên các câu chọn một: 157 câu ở bộ 1, 216 câu ở bộ 2, 130 câu ở bộ 3.
 
-| Mẹo truyền miệng | Bộ 1 | Bộ 2 |
-|---|---|---|
-| Chọn câu dài nhất | đúng 17% | đúng 20% |
-| Chọn câu ngắn nhất | đúng 22% | đúng 19% |
-| Thiên về một chữ cái | A 41, B 38, C 43, D 35 | A 63, B 56, C 42, D 55 |
+| Mẹo truyền miệng | Bộ 1 | Bộ 2 | Bộ 3 |
+|---|---|---|---|
+| Chọn câu dài nhất | đúng 17% | đúng 20% | đúng 21% |
+| Chọn câu ngắn nhất | đúng 22% | đúng 19% | đúng 15% |
+| Thiên về một chữ cái | A 41, B 38, C 43, D 35 | A 63, B 56, C 42, D 55 | A 30, B 35, C 38, D 27 |
 
 Cả ba đều không hơn đoán bừa một cách đáng kể.
 
@@ -217,4 +246,4 @@ Dấu hiệu lần sau:    "delegation prompt holds only..." → thiếu thông 
 
 Sau vài chục câu, dòng thứ hai sẽ lặp lại. Đó là thứ cần sửa, hơn là từng câu riêng lẻ.
 
-Luyện tiếp: [Đề mảng 1](de_mang_1.md) · [Đề mảng 2](de_mang_2.md) · [Đề trộn 60 câu](de_thi_thu.md) · [Luyện tập có đáp án](luyen_tap.md) · Tra cứu: [bài 1b](01b_agent_sdk.md) · [Từ điển](tu_dien.md)
+Luyện tiếp: [Đề mảng 1](de_mang_1.md) · [Đề mảng 2](de_mang_2.md) · [Đề mảng 5](de_mang_5.md) · [Đề trộn 60 câu](de_thi_thu.md) · [Luyện tập có đáp án](luyen_tap.md) · Tra cứu: [bài 1b](01b_agent_sdk.md) · [Từ điển](tu_dien.md)
