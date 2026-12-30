@@ -2133,4 +2133,4 @@ Ba câu Claude Code có chi tiết mà bài mảng 3 chưa viết tới, nên đ
 
 Riêng câu 43 (ghim phiên bản model) nằm ở [bài 05](05_model_selection_optimization.md).
 
-Luyện tiếp: [Đề mảng 1](de_mang_1.md) · [Đề mảng 2](de_mang_2.md) · [Đề mảng 5](de_mang_5.md) · [Đề mảng 6](de_mang_6.md) · [Dạng đề và mẹo chọn](dang_de.md) · [Từ điển](tu_dien.md)
+Luyện tiếp: [Đề mảng 1](de_mang_1.md) · [Đề mảng 2](de_mang_2.md) · [Đề mảng 5](de_mang_5.md) · [Đề mảng 6](de_mang_6.md) · [Đề mảng 8](de_mang_8.md) · [Dạng đề và mẹo chọn](dang_de.md) · [Từ điển](tu_dien.md)

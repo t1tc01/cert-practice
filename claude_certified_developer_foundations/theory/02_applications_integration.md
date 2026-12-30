@@ -197,6 +197,54 @@ def read_stream(events):
 
 Tool lỗi thì vẫn trả `tool_result`, kèm `is_error: true` và lý do ([mảng 8](08_tools_mcp.md)).
 
+```python
+messages.append({"role": "assistant", "content": r.content})          # luật 4
+messages.append({"role": "user", "content": [                         # luật 2 và 3
+    {"type": "tool_result", "tool_use_id": "toolu_A", "content": "Còn 12 cái"},
+    {"type": "tool_result", "tool_use_id": "toolu_B", "is_error": True,
+     "content": "Kho Đà Nẵng không phản hồi sau 10 giây. Thử lại sau."},
+]})
+```
+
+**Messages API không có `role: "tool"`.** Đó là cách của một số API khác. Ở đây kết quả tool là một khối nằm trong user message.
+
+**Tool chạy lâu** có cách trả kết quả thật ở message sau (*async tools*, dùng trường `status`). Nhưng mỗi `tool_use` vẫn phải có một `tool_result` đầu tiên ngay ở message kế tiếp.
+
+Nguồn: [Handle tool calls](https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls) · [Make tool calls async](https://platform.claude.com/docs/en/agents-and-tools/tool-use/make-tool-calls-async)
+
+### `tool_use` bị cắt ngang: đừng chạy
+Tool `luu_trang` nhận cả nội dung trang. Trang dài thì chạm `max_tokens`, input bị cắt, mà app vẫn chạy nên lưu trang cụt. Xét `stop_reason` **trước** khi chạy tool:
+
+```python
+if r.stop_reason == "max_tokens" and r.content and r.content[-1].type == "tool_use":
+    r = goi_claude(messages, max_tokens=TRAN_CAO_HON)      # gửi lại request cũ, bỏ response cụt
+```
+
+- **Có `strict` thì gửi lại ở mọi lần dừng vì `max_tokens`.** Response có thể thiếu hẳn lệnh gọi bị cắt, nên không thấy `tool_use` cũng chưa chắc là đủ. Đoạn code trên dành cho tool không có `strict`.
+- **Đừng chạy rồi mới báo `is_error`.** `is_error` dành cho tool đã được gọi **đúng** mà thất bại. Ở đây trang cụt đã bị lưu mất rồi, và trần cũ vẫn làm lần sau bị cắt tiếp.
+- **Đừng tự điền phần thiếu.** Lỗi biến thành dữ liệu trông hợp lý.
+- Trang dài hơn cả trần tối đa của model thì cho tool nhận **từng phần**.
+
+Nguồn: [Handling stop reasons, mục `max_tokens`](https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons#max-tokens), phần "Incomplete tool use blocks"
+
+### Gọi server tool và client tool trong cùng một lượt
+Request khai báo cả `web_search` lẫn `get_inventory`, và Claude gọi cả hai. **Chỉ chạy `get_inventory`.** Nhìn `type` của khối để biết việc của ai:
+
+| Khối | Ai chạy | Bạn làm gì |
+|---|---|---|
+| `tool_use` (id `toolu_...`) | Code của bạn | Chạy, trả `tool_result` |
+| `server_tool_use` (id `srvtoolu_...`) | Anthropic | Không chạy, không trả `tool_result` |
+
+Khi hai loại được gọi **song song**, API dừng lại chờ bạn trước:
+
+1. `stop_reason` là `tool_use`, không phải `pause_turn`. Khối `server_tool_use` **chưa có kết quả** đi kèm: đó là bình thường, không phải lỗi.
+2. Gửi lại lượt assistant nguyên vẹn, rồi một user message **chỉ gồm** các `tool_result`. Giữ nguyên `tools`.
+3. API chạy nốt server tool. Kết quả của nó nằm ở đầu response **kế tiếp**.
+
+**Ngoại lệ của luật 3 ở trên:** trong trường hợp này không được thêm chữ sau `tool_result`. API sẽ hiểu là lượt đã kết thúc và trả 400, vì server tool còn dang dở.
+
+Nguồn: [Server tools, mục "Mixing server tools and client tools in one turn"](https://platform.claude.com/docs/en/agents-and-tools/tool-use/server-tools#mixing-server-tools-and-client-tools-in-one-turn)
+
 ### `tool_choice`
 
 | Giá trị | Model được làm gì |
@@ -283,12 +331,37 @@ Trích ba trường từ hợp đồng, và kiểm toán phải thấy đoạn g
 
 Nguồn: [Citations, mục "Get structured data with citations"](https://platform.claude.com/docs/en/build-with-claude/citations#get-structured-data-with-citations)
 
+### Web search: chỉ cho đọc các trang được phép
+Trợ lý tra cứu quy định chỉ được dùng trang của cơ quan quản lý, nhưng câu trả lời lại dẫn blog và báo. Giới hạn ngay ở tool, đừng dặn trong prompt:
+
+```python
+tools=[{
+    "type": "web_search_20260318", "name": "web_search",
+    "allowed_domains": ["sbv.gov.vn", "ssc.gov.vn"],     # chỉ kết quả từ các trang này
+}]
+```
+
+Trang ngoài danh sách không xuất hiện trong kết quả, nên cũng không thể bị trích dẫn. Citations của web search **luôn bật**, còn của web fetch thì **mặc định tắt**.
+
+| Quy tắc | Ví dụ |
+|---|---|
+| Không ghi `https://` | `example.com` |
+| Tự gồm tên miền con. Ghi tên miền con thì chỉ lấy đúng nó | `example.com` gồm cả `docs.example.com` |
+| Dùng `allowed_domains` **hoặc** `blocked_domains` | Có cả hai là 400 |
+| `*` chỉ được nằm ở phần đường dẫn | `example.com/*` được, `*.example.com` là 400 |
+| Đường dẫn chỉ dùng được với web search | Với web fetch, mục có đường dẫn **không bao giờ khớp**: chỉ ghi tên miền |
+| Phải nằm trong danh sách mà tổ chức cho phép ở Console | Ngoài danh sách đó là lỗi |
+
+**Cần "chỉ các nguồn này" thì dùng `allowed_domains`.** `blocked_domains` chỉ chặn được những trang bạn đã nghĩ tới.
+
+Nguồn: [Server tools, mục "Domain filtering"](https://platform.claude.com/docs/en/agents-and-tools/tool-use/server-tools#domain-filtering) · [Web search tool, mục "Citations"](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool#citations) · [Web fetch tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-fetch-tool)
+
 ### Web fetch: URL phải có sẵn trong hội thoại
 Tool `web_fetch` chỉ mở URL đã xuất hiện trong **user message**, kết quả client tool, hoặc kết quả tìm kiếm trước đó. URL chỉ nằm trong **system prompt** hoặc do model tự viết ra thì bị từ chối, thử lại cũng vô ích.
 
 - Trang quá dài: đặt `max_content_tokens`.
 - `web_fetch` chạy ở máy chủ của Anthropic nên **không vào được mạng nội bộ**. Trang wiki sau VPN thì viết client tool để backend của bạn tải.
-- Mã lỗi hiện tại là `url_not_in_prior_context`; đề luyện ghi `url_not_allowed`. Cách sửa giống nhau.
+- Hai mã lỗi dễ lẫn: `url_not_in_prior_context` là URL chưa có trong hội thoại, sửa bằng cách đưa nó vào user message. `url_not_allowed` là URL bị **chặn** bởi bộ lọc tên miền, địa chỉ nội bộ hoặc `robots.txt`. Đề luyện dùng `url_not_allowed` cho cả trường hợp đầu. Nguồn: [Web fetch tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-fetch-tool).
 
 ### Gửi nhiều ảnh
 Phần này lab chưa có. Mỗi ảnh là **một khối `image` riêng** trong cùng một user message, đặt **trước** câu hỏi và có nhãn chữ xen giữa để nhắc tới được:

@@ -202,6 +202,7 @@ Nguồn: [Context window, mục "What survives compaction"](https://code.claude.
 | **Subagent** (`.claude/agents/*.md`) | Agent riêng | Khi được giao việc | Việc nhiễu, chuyên biệt, cần ít tool |
 | **Slash command** | Cách gọi theo tên | Khi gõ `/tên` | Con người chủ động kích hoạt |
 | **MCP server** | Kết nối | Khi model gọi tool | Cần nói chuyện với hệ thống ngoài |
+| **Output style** | Chữ | Mọi câu trả lời trong phiên | Đổi **giọng, độ dài, vai trò** |
 | **Plugin** | Gói phân phối | Khi cài và bật | Chia sẻ các thứ trên cho nhiều dự án, có phiên bản |
 
 ```
@@ -211,8 +212,49 @@ Chỉ đúng với một nhóm file?          → Rules file
 Là quy trình thỉnh thoảng mới dùng?  → Skill
 Việc nhiễu, cần context riêng?       → Subagent
 Cần dữ liệu từ hệ thống ngoài?       → MCP server
+Muốn đổi cách nói của MỌI câu?       → Output style
 Muốn phân phối cho nhiều repo?       → Plugin
 ```
+
+### Output style: đổi cách nói, không đổi việc làm
+
+Người mới vào đội muốn Claude **luôn** giải thích lý do sau mỗi thay đổi. Đây là yêu cầu cho *mọi câu trả lời*, nên dùng output style: `/output-style explanatory`. Các kiểu có sẵn: Default, Proactive, Concise, Explanatory, Learning.
+
+Tự viết thì đặt file ở `.claude/output-styles/`:
+
+```markdown
+---
+name: Ngắn cho quản lý
+description: Kết luận trước, không thuật ngữ
+keep-coding-instructions: true
+---
+Câu đầu tiên là kết luận. Tối đa năm câu. Giải thích mọi từ kỹ thuật.
+```
+
+Với system prompt **đầy đủ**, thiếu `keep-coding-instructions: true` thì kiểu tự viết sẽ bỏ phần chỉ dẫn lập trình có sẵn của Claude Code. Model mới mặc định dùng system prompt bản ngắn, vốn không có phần đó, nên trường này không có tác dụng. Muốn dùng bản đầy đủ thì đặt `CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT=0`.
+
+Output style vẫn chỉ là chữ: việc bắt buộc thì dùng hook.
+
+Nguồn: [Output styles](https://code.claude.com/docs/en/output-styles)
+
+### Hook dùng model để phán đoán
+
+"Đã làm xong hết việc được giao chưa?" không kiểm tra được bằng một lệnh shell. Hook có `type: "prompt"` gửi câu hỏi cho một model Claude, và model trả `ok` đúng hoặc sai:
+
+```json
+{
+  "hooks": {
+    "Stop": [{"hooks": [{
+      "type": "prompt",
+      "prompt": "Mọi việc được giao đã xong chưa? Chưa thì trả {\"ok\": false, \"reason\": \"còn thiếu gì\"}."
+    }]}]
+  }
+}
+```
+
+Ở sự kiện `Stop`, `ok: false` làm Claude **làm tiếp** với `reason` làm chỉ dẫn. Để khỏi lặp mãi, Claude vẫn được dừng khi model trả thêm `impossible: true`, hoặc sau 8 lần làm tiếp liên tục. Việc kiểm tra được bằng code, như "test phải đạt", thì vẫn nên dùng hook dạng lệnh.
+
+Nguồn: [Hooks guide, mục "Prompt-based hooks"](https://code.claude.com/docs/en/hooks-guide#prompt-based-hooks)
 
 ### Skill và slash command
 Custom command đã gộp vào Skill: skill tên `deploy` được gọi bằng `/deploy`. File cũ trong `.claude/commands/` vẫn chạy.

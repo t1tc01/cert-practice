@@ -80,6 +80,7 @@ Bài đầy đủ: [01b_agent_sdk](01b_agent_sdk.md)
 - **Quyền**
   - [Sáu bước xét](01b_agent_sdk.md#2-quyền-sáu-bước-xét-một-lệnh-gọi): `allowed_tools` là duyệt sẵn, không phải giới hạn.
   - [Tool tự viết](01b_agent_sdk.md#tool-tự-viết-mcp-server-ngay-trong-process): bọc hàm thành MCP server trong process; tự liệt kê `tools` thì nhớ có `Skill`.
+  - [Bẫy dấu `*`](01b_agent_sdk.md#bẫy-dấu--duyệt-sẵn-luôn-cả-tool-nguy-hiểm): `mcp__server__*` duyệt sẵn mọi tool của server, nên callback không chạy.
   - [Chọn cơ chế](01b_agent_sdk.md#chọn-cơ-chế): muốn cấm thì dùng `disallowed_tools`, muốn soi tham số thì dùng hook.
 - **Hook**
   - [Chọn sự kiện](01b_agent_sdk.md#chọn-sự-kiện): `PreToolUse` để ngăn, `PostToolUse` để ghi việc đã xong.
@@ -108,10 +109,13 @@ Bài đầy đủ: [02_applications_integration](02_applications_integration.md)
   - [Batch](02_applications_integration.md#batch-huỷ-hết-hạn-và-lưu-kết-quả): huỷ rồi vẫn đọc được phần đã xong, kết quả giữ 29 ngày.
   - [Streaming](02_applications_integration.md#đọc-luồng-streaming): gom từng mảnh, thấy `message_stop` mới là đủ.
   - [Vòng lặp tool](02_applications_integration.md#vòng-lặp-tool-bốn-luật-hay-sai): trả mọi `tool_result` trong một user message ngay sau đó.
+  - [`tool_use` bị cắt](02_applications_integration.md#tool_use-bị-cắt-ngang-đừng-chạy): gặp `max_tokens` thì bỏ khối dở, gọi lại với trần cao hơn.
+  - [Server tool lẫn client tool](02_applications_integration.md#gọi-server-tool-và-client-tool-trong-cùng-một-lượt): chỉ chạy khối `tool_use`, Anthropic tự chạy `server_tool_use`.
   - [`tool_choice`](02_applications_integration.md#tool_choice): ép tool thì mất phần chữ, và nhiều model mới không cho ép.
   - [Idempotency key](02_applications_integration.md#tool-có-tác-dụng-phụ-idempotency-key): backend tạo key, không để model điền.
   - [Ép schema](02_applications_integration.md#ép-schema-hai-chỗ-khác-nhau): `output_config.format` cho câu trả lời, `strict` cho tham số tool.
   - [Trích dẫn và từng trường](02_applications_integration.md#vừa-cần-trích-dẫn-vừa-cần-từng-trường): citations không đi cùng schema; cần citations thì xin mỗi trường một dòng.
+  - [Web search theo tên miền](02_applications_integration.md#web-search-chỉ-cho-đọc-các-trang-được-phép): chỉ nhận nguồn chính thức thì đặt `allowed_domains`, đừng dặn trong prompt.
   - [Web fetch](02_applications_integration.md#web-fetch-url-phải-có-sẵn-trong-hội-thoại): URL chỉ nằm trong system prompt thì bị từ chối.
   - [Nhiều ảnh](02_applications_integration.md#gửi-nhiều-ảnh): muốn so sánh thì gửi chung một request, mỗi ảnh một khối có nhãn.
   - [PDF](02_applications_integration.md#gửi-pdf): mỗi file một khối `document` có tên, quá 600 trang thì chia theo chương.
@@ -155,6 +159,8 @@ Bài đầy đủ: [03_claude_code](03_claude_code.md)
 - **Mở rộng**
   - [Chọn cơ chế](03_claude_code.md#7-chọn-cơ-chế-mở-rộng): mỗi lần phải xảy ra → hook, thỉnh thoảng mới dùng → skill, hệ thống ngoài → MCP.
   - [Skill và slash command](03_claude_code.md#skill-và-slash-command): quy trình có tác dụng phụ thì chỉ để người gọi.
+  - [Output style](03_claude_code.md#output-style-đổi-cách-nói-không-đổi-việc-làm): đổi cách nói của mọi câu trả lời, không cưỡng chế được.
+  - [Hook dùng model](03_claude_code.md#hook-dùng-model-để-phán-đoán): `type: "prompt"` cho việc cần phán đoán, như "đã xong hết chưa".
   - [Viết skill](03_claude_code.md#viết-skill-cho-đúng): không được gọi thì sửa `description`.
   - [Plugin](03_claude_code.md#plugin): marketplace bên thứ ba mặc định không tự cập nhật.
 - **Luyện:** [câu B5–B7](luyen_tap.md#b5-claude-code-quy-trình-phát-hành) · [lab hook thật](../lab_agents_workflows/04_claude_code_hooks/README.md)
@@ -261,18 +267,38 @@ Bài đầy đủ: [08_tools_mcp](08_tools_mcp.md)
 
 - **Thiết kế tool**
   - [Mô tả tool](08_tools_mcp.md#2-thiết-kế-tool): model chỉ dựa vào tên, mô tả và schema để chọn.
-  - [Kết quả](08_tools_mcp.md#định-hình-kết-quả): trả về phần nhỏ nhất đủ để làm bước tiếp.
+  - [Tool chạy ở đâu](08_tools_mcp.md#tool-chạy-ở-đâu-ba-nhóm): server tool chạy phía Anthropic, không thấy mạng nội bộ của bạn.
+  - [Đừng cắt mô tả](08_tools_mcp.md#đừng-cắt-mô-tả-để-tiết-kiệm-token): ít nhất 3–4 câu; schema và ví dụ không nói được khi nào nên gọi.
+  - [Kết quả](08_tools_mcp.md#định-hình-kết-quả): lọc ngay ở tool, trả về phần nhỏ nhất đủ để làm bước tiếp, luôn kèm mã.
+  - [Ví dụ tham số](08_tools_mcp.md#thêm-ví-dụ-tham-số-bằng-input_examples): chữa sai định dạng, không chữa chọn nhầm tool.
+  - [Kiểu tham số](08_tools_mcp.md#tham-số-chọn-kiểu-đúng-và-đừng-hỏi-thứ-code-đã-biết): tiền là số, giới hạn nằm trong code, thứ code tra được thì không hỏi model.
+  - [Quá nhiều tool](08_tools_mcp.md#quá-nhiều-tool-gộp-đặt-tiền-tố-rồi-mới-tới-tool-search): gộp, đặt tiền tố, rồi tool search; `defer_loading` không phải khoá.
+  - [Gọi tool bằng code](08_tools_mcp.md#để-claude-gọi-tool-bằng-code): lặp nhiều mục mà chỉ kết quả cuối vào context.
+  - [Có tool mà không gọi](08_tools_mcp.md#claude-có-tool-mà-không-chịu-gọi): dặn trong system prompt.
+  - [Tên dễ hiểu, hai mức chi tiết](08_tools_mcp.md#tên-dễ-hiểu-và-hai-mức-chi-tiết): trả tên thay vì mã lạ, thêm `concise` và `detailed`.
   - [Báo lỗi](08_tools_mcp.md#lỗi-có-thể-hành-động): nói rõ sai gì và làm gì tiếp, không trả stack trace.
   - [An toàn](08_tools_mcp.md#an-toàn): tham số do model điền là input không tin cậy.
 - **MCP**
+  - [Host, client, server](08_tools_mcp.md#một-host-mỗi-server-một-client): host tạo một client cho mỗi server, kể cả server stdio.
   - [Ba primitive](08_tools_mcp.md#ba-primitive-phân-biệt-bằng-ai-điều-khiển): tool do model gọi, resource do app đính kèm, prompt do người dùng chọn.
+  - [Tool hay prompt](08_tools_mcp.md#claude-tự-chạy-việc-mà-chỉ-người-mới-nên-bắt-đầu): việc chỉ người mới được khởi động thì đổi tool thành MCP prompt.
+  - [Resource](08_tools_mcp.md#resource-dữ-liệu-có-địa-chỉ): có URI, có mẫu, báo được khi nội dung đổi.
+  - [Elicitation](08_tools_mcp.md#elicitation-server-hỏi-lại-người-dùng-giữa-chừng): form cho dữ liệu thường, URL cho bí mật.
   - [Transport](08_tools_mcp.md#chọn-transport): một máy thì stdio, dùng chung thì Streamable HTTP.
   - [Bẫy stdio](08_tools_mcp.md#bẫy-stdio): log phải ra stderr.
+  - [Bảo mật server từ xa](08_tools_mcp.md#mcp-server-từ-xa-phần-bảo-mật-phải-tự-làm): OAuth từng người, kiểm tra audience, không chuyển tiếp token.
+  - [Kết quả MCP quá lớn](08_tools_mcp.md#kết-quả-mcp-quá-lớn-trong-claude-code): lọc và phân trang ở tool, chỉ nâng giới hạn khi thật sự cần đủ.
+  - [Kiểm thử server](08_tools_mcp.md#kiểm-thử-server-trước-khi-nối-vào-client): thử bằng MCP Inspector với cả input đúng lẫn sai, rồi mới nối vào client.
   - [Cấu hình](08_tools_mcp.md#cấu-hình-trong-claude-code): để trong `.mcp.json` và commit, token chỉ là tham chiếu tới biến môi trường.
-  - [Hai loại lỗi](08_tools_mcp.md#hai-loại-lỗi): `isError` để model tự sửa, lỗi giao thức là chuyện khác.
+  - [MCP connector](08_tools_mcp.md#mcp-connector-gọi-mcp-server-thẳng-từ-messages-api): Anthropic gọi hộ, nên không chờ được người bấm duyệt.
+  - [Server nội bộ](08_tools_mcp.md#server-nằm-trong-mạng-nội-bộ-thì-nối-thế-nào): tự làm MCP client, hoặc dùng tunnel.
+  - [Hai loại lỗi](08_tools_mcp.md#hai-loại-lỗi): `isError` để model tự sửa, lỗi giao thức là chuyện khác; đừng trả lỗi thành kết quả rỗng.
+  - [Annotation](08_tools_mcp.md#annotation-khai-tool-chỉ-đọc-để-chạy-song-song): `readOnlyHint` cho Claude Code chạy song song, chỉ là lời khai chứ không cưỡng chế.
 - **Chọn cơ chế**
   - [Tool, MCP hay Skill](08_tools_mcp.md#4-chọn-cơ-chế-capability): MCP cho khả năng kết nối, Skill cho cách làm.
-- **Luyện:** [câu B17–B18](luyen_tap.md#b17-tools-tool-trả-quá-nhiều) · [lab offline 9](../lab_offline/README.md)
+  - [Đọc yêu cầu, chọn cơ chế](08_tools_mcp.md#đọc-yêu-cầu-chọn-cơ-chế): bảng tra nhanh theo từng loại yêu cầu.
+  - [Skill trên API](08_tools_mcp.md#skill-chạy-trên-api-khác-gì-trong-claude-code): chạy trong container không có mạng, không tự đồng bộ.
+- **Luyện:** [đề mảng 8](de_mang_8.md) · [câu B17–B18](luyen_tap.md#b17-tools-tool-trả-quá-nhiều) · [lab offline 9](../lab_offline/README.md)
 
 ## Luyện thi
 
@@ -284,13 +310,15 @@ Bài đầy đủ: [08_tools_mcp](08_tools_mcp.md)
   - [Ngoại lệ](dang_de.md#5-ngoại-lệ-khi-mẹo-quay-lại-cắn-bạn): model chưa được cho biết thì sửa prompt mới đúng.
   - [Riêng mảng 5](dang_de.md#riêng-bộ-3-chọn-model-và-tối-ưu): các lựa chọn gần như luôn sai, như hạ `max_tokens` để tiết kiệm.
   - [Riêng mảng 6](dang_de.md#riêng-bộ-4-prompt-và-context): hỏi model đang thiếu gì hoặc đang thấy thừa gì.
+  - [Riêng mảng 8](dang_de.md#riêng-bộ-5-tool-và-mcp): hỏi ai chạy tool, và từ đó có tới được hệ thống không.
 - **Làm đề theo thứ tự**
   1. [Đề mảng 1](de_mang_1.md): 42 câu.
   2. [Đề mảng 2](de_mang_2.md): 60 câu.
   3. [Đề mảng 5](de_mang_5.md): 60 câu.
   4. [Đề mảng 6](de_mang_6.md): 50 câu.
-  5. [Luyện tập có đáp án](luyen_tap.md): 26 câu, có đủ cả 8 mảng.
-  6. [Đề trộn](de_thi_thu.md): 60 câu của mảng 1 và 2, làm sau cùng.
+  5. [Đề mảng 8](de_mang_8.md): 50 câu.
+  6. [Luyện tập có đáp án](luyen_tap.md): 26 câu, có đủ cả 8 mảng.
+  7. [Đề trộn](de_thi_thu.md): 60 câu của mảng 1 và 2, làm sau cùng.
 
 ---
 

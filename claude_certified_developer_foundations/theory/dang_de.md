@@ -2,7 +2,7 @@
 
 > Nhận ra đề đang hỏi loại gì, tự đoán hình dạng đáp án trước khi đọc các lựa chọn, rồi dùng mẹo để loại phần còn lại.
 
-Các con số trong bài đếm trên bốn bộ đề luyện, đã bỏ câu trùng:
+Các con số trong bài đếm trên năm bộ đề luyện, đã bỏ câu trùng:
 
 | | Mảng | Số câu | Số lựa chọn | Chọn bừa một lựa chọn |
 |---|---|---|---|---|
@@ -10,8 +10,9 @@ Các con số trong bài đếm trên bốn bộ đề luyện, đã bỏ câu t
 | **Bộ 2** | Applications and Integration | 268 | 1113 | đúng 29% |
 | **Bộ 3** | Model Selection and Optimization | 150 | 618 | đúng 28% |
 | **Bộ 4** | Prompt and Context Engineering | 139 | 573 | đúng 28% |
+| **Bộ 5** | Tools and MCP | 110 | 460 | đúng 29% |
 
-**Giới hạn:** số liệu đếm bằng từ khoá nên là ước lượng, và mới có bốn mảng. Bảng ở mục 3 so bộ 1 với bộ 2; [bộ 3](#riêng-bộ-3-chọn-model-và-tối-ưu) và [bộ 4](#riêng-bộ-4-prompt-và-context) có bảng riêng. Đề thật có thể khác. Các ví dụ dưới đây là tự soạn, không phải câu trong đề.
+**Giới hạn:** số liệu đếm bằng từ khoá nên là ước lượng, và mới có năm mảng. Bảng ở mục 3 so bộ 1 với bộ 2; [bộ 3](#riêng-bộ-3-chọn-model-và-tối-ưu), [bộ 4](#riêng-bộ-4-prompt-và-context) và [bộ 5](#riêng-bộ-5-tool-và-mcp) có bảng riêng. Đề thật có thể khác. Các ví dụ dưới đây là tự soạn, không phải câu trong đề.
 
 **Bài học từ việc đo hai lần:** nhiều mẹo rất mạnh ở bộ 1 lại gần như vô dụng ở bộ 2. Chỉ mẹo *cặp sinh đôi* (mục 4) giữ nguyên sức mạnh ở cả hai.
 
@@ -185,6 +186,39 @@ Mảng này hỏi đi hỏi lại một chuyện: **model đang thiếu gì, ho�
 2. **Dặn model làm việc nó không có dữ liệu để làm.** "Chỉ nhắc sản phẩm có bán" khi model không biết danh mục. "Trích đúng câu" khi khối nguồn dài cả chương.
 3. **Kết quả giống nhau bị coi là đúng.** Chạy ba lần ra cùng con số, model tự chấm 9/10: không cái nào chứng minh con số có trong tài liệu.
 
+### Riêng bộ 5: tool và MCP
+
+Mảng này chủ yếu hỏi: **chọn cơ chế nào**, và **sửa ở đâu**. Các lựa chọn hầu hết là tính năng có thật, nên phải biết mỗi thứ *làm được gì và không làm được gì*.
+
+| Lựa chọn nói rằng... | Đúng / xuất hiện | Vì sao |
+|---|---|---|
+| Dặn model trong system prompt | 1 / 35 | Lần đúng duy nhất: model **có tool mà không chịu gọi** |
+| Tăng giới hạn, đổi model lớn hơn | 2 / 14 | Cả hai lần đúng đều là tăng `max_tokens` khi lệnh gọi tool bị cắt ngang |
+| Hứa "always", "never", "guarantee" | 0 / 6 | Prompt, mô tả và annotation không bảo đảm được. `strict` chỉ bảo đảm hình dạng tham số |
+| Cache định nghĩa tool | 0 / 4 | Rẻ hơn, nhưng không chọn đúng hơn |
+| Hook `PostToolUse` | 0 / 3 | Tool đã chạy rồi |
+| `tool_choice` | 1 / 10 | Ép *có gọi*, không ép *gọi đúng* |
+| `strict: true` | 3 / 12 | Đúng khi sai kiểu hoặc thiếu trường. Sai khi chọn nhầm tool |
+| Server stdio | 2 / 16 | Nhiều người dùng chung thì cần HTTP |
+| Mô tả tool | 10 / 37 | Đúng khi model **chọn nhầm**. Sai khi đề đòi cưỡng chế |
+| `is_error` kèm lý do | 5 / 9 | Đúng khi tool hỏng mà model tưởng là thành công |
+| Streamable HTTP | 8 / 15 | Đúng khi dùng chung hoặc chạy từ xa |
+
+**Năm câu hỏi để giải nhanh:**
+
+1. **Ai chạy nó, và từ chỗ đó có tới được hệ thống không?** Server tool, connector và skill trên API đều chạy phía Anthropic. Đề nói "mạng nội bộ", "localhost", "private" thì loại cả ba, còn lại client tool, MCP client của app, hoặc tunnel.
+2. **Một app hay nhiều app?** Một thì custom tool. Nhiều thì MCP server.
+3. **Thiếu khả năng kết nối, hay thiếu cách làm?** Kết nối thì tool hoặc MCP. Cách làm thì Skill. Thiếu cả hai thì cần cả hai.
+4. **Ai được quyền khởi động?** Model thì tool. Người dùng thì prompt. App đính kèm thì resource.
+5. **Lỗi sinh ra ở đâu?** Chọn nhầm tool thì sửa mô tả. Sai định dạng thì `input_examples`. Vượt quyền thì sửa code của tool. Kết quả quá dài thì lọc ở tool.
+
+**Bốn kiểu bẫy riêng của mảng này:**
+
+1. **Thêm token cho thứ không tới được.** Server nằm trong mạng riêng thì `authorization_token` không làm nó hiện ra trên internet.
+2. **Nhầm "nạp muộn" với "cấm".** `defer_loading`, annotation và `allowed_callers` không chặn ai. `enabled: false` và code của tool mới chặn.
+3. **Chờ người duyệt ở chỗ đã muộn.** Thấy `mcp_tool_use` nghĩa là server đã chạy rồi. Muốn chờ khách bấm thì phải là client tool.
+4. **Cắt kết quả thay vì chọn kết quả.** Cắt ở 1.000 token có thể mất đúng trường cần dùng. Trả các trường cần thiết mới đúng.
+
 ### Nhóm câu bị bỏ trống ở bộ 1 và 2
 
 Phân tích thêm 172 câu chưa làm (9 câu bộ 1, 163 câu bộ 2). Chúng hay rơi vào sáu nhóm dưới đây, phần lớn là chuyện vận hành chứ không phải viết prompt:
@@ -218,7 +252,7 @@ Phân tích thêm 172 câu chưa làm (9 câu bộ 1, 163 câu bộ 2). Chúng h
 
 Khi hai lựa chọn có câu chữ gần giống nhau, đáp án đúng nằm trong cặp đó ở **27 / 28 câu** của bộ 1 và **22 / 23 câu** của bộ 2. Chỉ một phần nhỏ số câu có cặp như vậy, nhưng gặp thì rất đáng tin. Người ra đề viết đáp án đúng, rồi đổi một chi tiết để làm bẫy.
 
-Bộ 4 ít cặp như vậy hơn hẳn. Tính các cặp trùng nhau từ một nửa số từ trở lên thì có 9 câu, và đáp án đúng nằm trong cặp ở 8 câu.
+Bộ 4 ít cặp như vậy hơn hẳn. Tính các cặp trùng nhau từ một nửa số từ trở lên thì có 9 câu, và đáp án đúng nằm trong cặp ở 8 câu. Bộ 5 cũng ra đúng 8 / 9 câu.
 
 Cách làm: bỏ qua phần giống nhau, tìm **đúng chỗ khác**, rồi hỏi chỗ khác đó ứng với ràng buộc nào trong đề.
 
@@ -256,6 +290,14 @@ Cách làm: bỏ qua phần giống nhau, tìm **đúng chỗ khác**, rồi h�
 | Chữ nguồn ở `context` / ở `source` | `source`, nếu cần trích dẫn |
 | Lỗi thì duyệt / lỗi thì chuyển người | Chuyển người |
 | Schema dạng mảng / các trường có tên | Trường có tên, nếu mục nào cũng phải có |
+| Mô tả tool / `input_examples` | Mô tả, nếu chọn nhầm tool. Ví dụ, nếu sai định dạng tham số |
+| Elicitation kiểu form / kiểu URL | URL, nếu là bí mật hoặc thanh toán |
+| Phạm vi `project` / `user` / `local` | `project`, nếu cả đội cùng cần |
+| Một API key chung / OAuth từng người | Từng người, nếu quyền khác nhau |
+| Tool trong connector / client tool | Client tool, nếu phải chờ người bấm hoặc server ở mạng riêng |
+| Kết quả rỗng / `is_error` kèm lý do | `is_error`, nếu **không tra được** |
+| Liệt kê tool cấm / liệt kê tool cho phép | Cho phép, để tool mới tự động bị tắt |
+| Kiểu chuỗi / kiểu số cho số tiền | Số, kèm đơn vị trong mô tả |
 
 ## 5. Ngoại lệ: khi mẹo quay lại cắn bạn
 
@@ -286,13 +328,13 @@ Phân biệt bằng một câu hỏi: *model **đã được dặn** mà vẫn l
 
 ## 6. Mẹo không có tác dụng
 
-Đo trên các câu chọn một: 157 câu ở bộ 1, 216 câu ở bộ 2, 130 câu ở bộ 3, 119 câu ở bộ 4.
+Đo trên các câu chọn một: 157 câu ở bộ 1, 216 câu ở bộ 2, 130 câu ở bộ 3, 119 câu ở bộ 4, 87 câu ở bộ 5.
 
-| Mẹo truyền miệng | Bộ 1 | Bộ 2 | Bộ 3 | Bộ 4 |
-|---|---|---|---|---|
-| Chọn câu dài nhất | đúng 17% | đúng 20% | đúng 21% | đúng 21% |
-| Chọn câu ngắn nhất | đúng 22% | đúng 19% | đúng 15% | đúng 15% |
-| Thiên về một chữ cái | A 41, B 38, C 43, D 35 | A 63, B 56, C 42, D 55 | A 30, B 35, C 38, D 27 | A 29, B 21, C 27, D 42 |
+| Mẹo truyền miệng | Bộ 1 | Bộ 2 | Bộ 3 | Bộ 4 | Bộ 5 |
+|---|---|---|---|---|---|
+| Chọn câu dài nhất | đúng 17% | đúng 20% | đúng 21% | đúng 21% | đúng 17% |
+| Chọn câu ngắn nhất | đúng 22% | đúng 19% | đúng 15% | đúng 15% | đúng 16% |
+| Thiên về một chữ cái | A 41, B 38, C 43, D 35 | A 63, B 56, C 42, D 55 | A 30, B 35, C 38, D 27 | A 29, B 21, C 27, D 42 | A 18, B 27, C 22, D 20 |
 
 Hai mẹo đầu còn thua đoán bừa. Chữ D nhiều hơn ở bộ 4, nhưng lại ít nhất ở bộ 1 và bộ 3, nên không dựa vào được.
 
@@ -320,4 +362,4 @@ Dấu hiệu lần sau:    "delegation prompt holds only..." → thiếu thông 
 
 Sau vài chục câu, dòng thứ hai sẽ lặp lại. Đó là thứ cần sửa, hơn là từng câu riêng lẻ.
 
-Luyện tiếp: [Đề mảng 1](de_mang_1.md) · [Đề mảng 2](de_mang_2.md) · [Đề mảng 5](de_mang_5.md) · [Đề mảng 6](de_mang_6.md) · [Đề trộn 60 câu](de_thi_thu.md) · [Luyện tập có đáp án](luyen_tap.md) · Tra cứu: [bài 1b](01b_agent_sdk.md) · [Từ điển](tu_dien.md)
+Luyện tiếp: [Đề mảng 1](de_mang_1.md) · [Đề mảng 2](de_mang_2.md) · [Đề mảng 5](de_mang_5.md) · [Đề mảng 6](de_mang_6.md) · [Đề mảng 8](de_mang_8.md) · [Đề trộn 60 câu](de_thi_thu.md) · [Luyện tập có đáp án](luyen_tap.md) · Tra cứu: [bài 1b](01b_agent_sdk.md) · [Từ điển](tu_dien.md)

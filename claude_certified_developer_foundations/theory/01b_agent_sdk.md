@@ -37,6 +37,30 @@ Ba hệ quả cần thuộc:
 - **`allowed_tools` không giới hạn gì.** `allowed_tools=["Read"]` cộng với `bypassPermissions` vẫn cho chạy `Bash`, `Write`, `Edit`. Muốn cấm thì dùng `disallowed_tools`.
 - **Kiểm tra bắt buộc đặt ở bước 1.** Hook chạy trước mọi bước duyệt, nên không bị mode hay luật allow nào bỏ qua.
 
+### Bẫy dấu `*`: duyệt sẵn luôn cả tool nguy hiểm
+Lễ tân phải xác nhận trước mỗi lần huỷ lịch, nhưng lệnh huỷ cứ chạy và callback không được gọi. Lý do: `mcp__lichkham__*` khớp **mọi** tool của server, gồm cả `huy_lich`.
+
+```python
+# SAI: huy_lich được duyệt ở bước 5, không bao giờ tới can_use_tool
+allowed_tools=["mcp__lichkham__*"]
+
+# ĐÚNG: chỉ duyệt sẵn tool đọc. huy_lich vẫn dùng được, nhưng phải qua callback
+allowed_tools=["mcp__lichkham__tim_gio_trong", "mcp__lichkham__xem_lich"]
+can_use_tool=hoi_le_tan
+```
+
+| Viết trong `allowed_tools` | Duyệt sẵn cái gì |
+|---|---|
+| `mcp__lichkham__*` | Mọi tool của server, kể cả tool thêm sau này |
+| `mcp__lichkham__xem_*` | Các tool có tên bắt đầu bằng `xem_` |
+| `mcp__*` hoặc `*` | **Không gì cả**: bị bỏ qua. Trong `disallowed_tools` thì lại có tác dụng |
+
+Bỏ khỏi danh sách rồi mà callback vẫn im thì xem có luật allow nào trong file settings, hoặc mode đang là `bypassPermissions`.
+
+**Đừng nhờ model tự xác nhận.** Tham số `da_xac_nhan: true` do model điền, nên nó có thể điền `true` mà chưa hỏi ai.
+
+Nguồn: [Agent SDK, Configure permissions](https://code.claude.com/docs/en/agent-sdk/permissions), mục "How permissions are evaluated" và "Allow and deny rules"
+
 ### Chọn cơ chế
 
 | Yêu cầu trong đề | Dùng |
