@@ -2,7 +2,7 @@
 
 > Giả định nội dung không tin cậy sẽ chứa chỉ dẫn, cưỡng chế giới hạn một cách tất định, và giữ credential trong đúng phạm vi.
 
-Thực hành: [lab_offline bài 8](../lab_offline/README.md), [lab ranh giới bài 2](../lab_app_boundary/02_system_vs_untrusted.md)
+Thực hành: [lab bám đề 7.1–7.4](../lab_de_thi/huong_dan/mang_7.md), [lab_offline bài 8](../lab_offline/README.md), [lab ranh giới bài 2](../lab_app_boundary/02_system_vs_untrusted.md)
 
 ## 1. Định nghĩa gốc
 
@@ -166,7 +166,7 @@ Nguồn: [Memory tool, mục "Security considerations"](https://platform.claude.
 |---|---|---|
 | Lệnh shell không đọc được `~/.ssh`, không gửi dữ liệu ra ngoài | **Bash sandbox**: khoá file và mạng ở tầng hệ điều hành | Deny rule và regex so **chữ của lệnh**. Một script Python tự mở file thì không bị bắt |
 | Áp cho mọi máy, nhân viên không tắt được | **Managed settings** | Settings trong repo hoặc của từng người thì sửa được |
-| Hook chặn mà script bị hỏng thì vẫn phải chặn | `"onFailure": "block"` | Mặc định hook hỏng (khác exit code 2) hoặc quá hạn thì hành động **vẫn chạy** |
+| Hook chặn mà script bị hỏng thì vẫn phải chặn | `"onFailure": "block"` | Mặc định hook hỏng (khác exit code 2) hoặc quá hạn thì hành động **vẫn chạy**. Khoá này cần Claude Code 2.1.295 trở lên |
 | Cho phép đọc S3, cấm xoá | `allow: ["Bash(aws s3 ls *)"]`, `deny: ["Bash(aws s3 rm *)"]` | Deny rộng `Bash(aws *)` thì **cả lệnh đọc cũng bị chặn**. Allow hẹp hơn không khoét được lỗ trên deny |
 | Chỉ chạy các lệnh đã liệt kê (thêm việc đọc file và lệnh shell chỉ đọc), không ai ngồi duyệt | Mode `dontAsk` + `allow` | `ask` thì có thể bị bấm đồng ý cho xong |
 
@@ -186,7 +186,7 @@ Nguồn: [Memory tool, mục "Security considerations"](https://platform.claude.
 ```
 
 - `allowUnsandboxedCommands: false`: không cho Claude xin chạy lại lệnh **bên ngoài** sandbox sau khi bị chặn.
-- `failIfUnavailable: true`: máy không dựng được sandbox thì Claude Code không khởi động, thay vì lặng lẽ chạy không có sandbox.
+- `failIfUnavailable: true`: máy không dựng được sandbox thì Claude Code không khởi động, thay vì lặng lẽ chạy không có sandbox. Trên Windows, sandbox chỉ chạy trong WSL2, nên máy Windows thường nhận chính sách này sẽ **thoát ngay lúc mở**. Hãy chuyển người dùng sang WSL2, hoặc chỉ đẩy chính sách tới macOS và Linux. Nguồn: [Require Bash sandboxing](https://code.claude.com/docs/en/sandbox-admin-config).
 - Sandbox chỉ bọc **lệnh shell**. Phần còn lại chạy ngoài nó, và mỗi thứ có cách khoá riêng: tool Read, Edit dùng deny rule như `Read(~/.ssh/**)`, hook dùng `allowManagedHooksOnly`, MCP server dùng danh sách do công ty quản lý.
 - Tài liệu nói rõ: đây **không phải** ranh giới bảo mật tuyệt đối. Code hoàn toàn không tin được thì chạy trong container hoặc máy ảo riêng.
 

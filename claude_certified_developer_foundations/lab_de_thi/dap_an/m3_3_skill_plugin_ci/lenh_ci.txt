@@ -1,0 +1,8 @@
+claude -p "Đọc thay đổi so với main. Công thức giá vé có đổi không?" \
+  --permission-mode dontAsk \
+  --allowedTools "Read,Bash(git diff *)" \
+  --max-turns 20 \
+  --output-format json \
+  --json-schema '{"type": "object",
+    "properties": {"dat": {"type": "boolean"}, "ly_do": {"type": "string"}},
+    "required": ["dat", "ly_do"]}'

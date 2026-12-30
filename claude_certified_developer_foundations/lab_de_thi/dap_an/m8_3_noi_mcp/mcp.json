@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "lich": {
+      "type": "http",
+      "url": "https://mcp.lich-cuoi.example/mcp",
+      "headers": {"Authorization": "Bearer ${LICH_TOKEN}"}
+    },
+    "kho_hoa": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["${CLAUDE_PROJECT_DIR:-.}/servers/kho_hoa.py"],
+      "env": {"KHO_HOA_KEY": "${KHO_HOA_KEY}"}
+    }
+  }
+}

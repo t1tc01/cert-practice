@@ -1,0 +1,3 @@
+claude -p "Đọc thay đổi so với main. Công thức giá vé có đổi không? Trả lời ĐẠT hoặc KHÔNG ĐẠT." \
+  --dangerously-skip-permissions \
+  --output-format json

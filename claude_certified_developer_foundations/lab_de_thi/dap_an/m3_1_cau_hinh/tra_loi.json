@@ -1,0 +1,11 @@
+{
+  "luc_mo_phien": [
+    "CLAUDE.md",
+    "dinh_vi/CLAUDE.md",
+    "dinh_vi/CLAUDE.local.md"
+  ],
+  "them_sau_khi_sua_doc_so": [
+    "dinh_vi/cam_bien/CLAUDE.md"
+  ],
+  "agents_md_duoc_doc": false
+}

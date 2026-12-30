@@ -1,0 +1,20 @@
+name: Soát pull request
+on:
+  pull_request:
+    types: [opened, synchronize]
+jobs:
+  soat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: sk-ant-KHOA-GIA-DE-HOC
+          claude_args: |
+            --max-turns 15
+            --allowedTools "mcp__github_inline_comment__create_inline_comment"

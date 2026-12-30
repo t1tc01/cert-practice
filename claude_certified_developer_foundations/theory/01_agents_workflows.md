@@ -2,7 +2,7 @@
 
 > Chọn kiến trúc và runtime đơn giản nhất mà yêu cầu cho phép, cưỡng chế việc bắt buộc bằng code, và chẩn đoán agent hỏng bằng cách gọi tên pattern còn thiếu.
 
-Thực hành: [lab_agents_workflows](../lab_agents_workflows/README.md). Bài này gom định nghĩa và bổ sung phần lab chưa nói kỹ.
+Thực hành: [lab_agents_workflows](../lab_agents_workflows/README.md), [lab bám đề 1.4](../lab_de_thi/huong_dan/mang_1.md). Bài này gom định nghĩa và bổ sung phần lab chưa nói kỹ.
 
 ## 1. Định nghĩa gốc
 

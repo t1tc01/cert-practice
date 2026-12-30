@@ -2,7 +2,7 @@
 
 > Vận hành đúng trên các surface và scope, và chọn cơ chế mở rộng khớp với nhu cầu.
 
-Thực hành: [lab hook thật](../lab_agents_workflows/04_claude_code_hooks/README.md) và các bài tập cuối trang.
+Thực hành: [lab bám đề 3.1–3.3](../lab_de_thi/huong_dan/mang_3.md), [lab hook thật](../lab_agents_workflows/04_claude_code_hooks/README.md) và các bài tập cuối trang.
 
 ## 1. Định nghĩa gốc
 
@@ -86,14 +86,16 @@ thấp nhất ~/.claude/settings.json       cá nhân, mọi dự án
   "permissions": {
     "allow": ["Bash(npm run test *)"],
     "ask":   ["Bash(git push *)"],
-    "deny":  ["Read(./.env)", "Read(./secrets/**)"]
+    "deny":  ["Read(.env)", "Read(./secrets/**)"]
   }
 }
 ```
 
 Dấu cách trước `*` có nghĩa: `Bash(git commit *)` không khớp `git commit-tree`, còn `Bash(git commit*)` thì có.
 
-**Giới hạn của deny rule:** `Read(./.env)` chặn tool đọc file và các lệnh Bash quen thuộc mà Claude Code nhận ra (`cat`, `head`...), nhưng không chặn được một script Python tự mở file. Cần chắc chắn thì thêm sandbox. Đây là lý do phải xếp lớp ([mảng 7](07_security_safety.md)).
+**`.env` ở thư mục con:** `Read(.env)` và `Read(**/.env)` khớp ở mọi độ sâu. Tài liệu chỉ hứa `Read(./.env)` khớp file ở thư mục hiện tại, còn `Read(/.env)` thì gắn cứng vào một chỗ. Nguồn: [Permissions](https://code.claude.com/docs/en/permissions).
+
+**Giới hạn của deny rule:** `Read(.env)` chặn tool đọc file và các lệnh Bash quen thuộc mà Claude Code nhận ra (`cat`, `head`...), nhưng không chặn được một script Python tự mở file. Cần chắc chắn thì thêm sandbox. Đây là lý do phải xếp lớp ([mảng 7](07_security_safety.md)).
 
 ### Sửa settings mà không thấy đổi
 
@@ -357,7 +359,7 @@ Regex này chỉ để minh hoạ: nó bỏ lọt `git push -uf` và `git push o
 |---|---|---|
 | Hook chạy, in cảnh báo, mà lệnh vẫn chạy | Dùng `exit 1` | `exit 2` |
 | Bị chặn nhưng Claude thử lại y như cũ | Lý do in ra stdout | In ra **stderr**, nói luôn cách làm đúng |
-| Script hỏng hoặc quá hạn thì lệnh lọt qua | Mặc định hook hỏng không chặn | `"onFailure": "block"` |
+| Script hỏng hoặc quá hạn thì lệnh lọt qua | Mặc định hook hỏng không chặn | `"onFailure": "block"` (cần Claude Code 2.1.295 trở lên) |
 | Kiểm tra xong mà file đã bị ghi | Gắn ở `PostToolUse` | Muốn chặn thì phải là `PreToolUse` |
 | Hook `Stop` bắt Claude làm mãi không dừng | Lần sau vẫn chặn tiếp | Thấy `stop_hook_active` là `true` thì `exit 0`. Claude Code cũng tự cho dừng sau 8 lần chặn liên tiếp, nhưng chỉ khi Claude không gọi tool nào xen giữa |
 | Trả `permissionDecision` mà không có tác dụng | Đặt ở cấp ngoài cùng của JSON | Đặt trong `hookSpecificOutput`, thoát với mã 0 |

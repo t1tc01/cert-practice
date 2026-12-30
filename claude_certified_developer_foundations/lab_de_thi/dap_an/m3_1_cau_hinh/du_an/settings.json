@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run test *)",
+      "Bash(python cong_cu/xem_hanh_trinh.py *)"
+    ],
+    "deny": [
+      "Bash(python cong_cu/xoa_hanh_trinh.py *)",
+      "Edit(./hop_dong/**)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/dinh_dang_tuyen.py\""
+          }
+        ]
+      }
+    ]
+  }
+}

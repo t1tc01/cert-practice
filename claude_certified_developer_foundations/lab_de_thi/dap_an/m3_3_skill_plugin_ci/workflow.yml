@@ -1,0 +1,22 @@
+name: Soát pull request
+on:
+  pull_request:
+    types: [opened, synchronize]
+jobs:
+  soat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      id-token: write         # action cần quyền này để xác thực với GitHub
+    steps:
+      - uses: actions/checkout@v6
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Có prompt thì Claude chạy ngay. Không có thì nó ngồi chờ ai đó nhắc @claude
+          prompt: "Soát thay đổi của pull request này. Tìm lỗi trong phần tính giá vé."
+          claude_args: |
+            --max-turns 15
+            --allowedTools "mcp__github_inline_comment__create_inline_comment"

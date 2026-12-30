@@ -2,7 +2,7 @@
 
 > Xây eval đo đúng mục tiêu đã nêu, và chẩn đoán lỗi bằng cách tìm ra lớp gây lỗi.
 
-Thực hành: [lab_offline bài 3, 4](../lab_offline/README.md)
+Thực hành: [lab bám đề 4.1–4.4](../lab_de_thi/huong_dan/mang_4.md), [lab_offline bài 3, 4](../lab_offline/README.md)
 
 ## 1. Vì sao cần eval?
 

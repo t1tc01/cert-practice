@@ -4,10 +4,10 @@
 
 | Phần | Thực hành |
 |---|---|
-| A. Cơ chế Messages API | [lab_messages_api](../lab_messages_api/README.md) |
+| A. Cơ chế Messages API | [lab_messages_api](../lab_messages_api/README.md), [lab bám đề 2.1–2.2](../lab_de_thi/huong_dan/mang_2.md) |
 | B. Ranh giới ứng dụng | [lab_app_boundary](../lab_app_boundary/README.md) |
 | C. Cấu hình và SDLC | Lý thuyết ở bài này |
-| D. Khả năng chống chịu | [lab_offline bài 1 và 2](../lab_offline/README.md) |
+| D. Khả năng chống chịu | [lab_offline bài 1 và 2](../lab_offline/README.md), [lab bám đề 2.3–2.4](../lab_de_thi/huong_dan/mang_2.md) |
 
 ---
 

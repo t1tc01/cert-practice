@@ -1,0 +1,40 @@
+{
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "allowUnsandboxedCommands": false,
+    "network": {
+      "allowManagedDomainsOnly": true,
+      "allowedDomains": ["git.thien-an.example", "goi.thien-an.example"]
+    },
+    "credentials": {
+      "files": [{ "path": "~/.ssh", "mode": "deny" }],
+      "envVars": [{ "name": "KHO_THUOC_TOKEN", "mode": "deny" }]
+    }
+  },
+  "allowManagedPermissionRulesOnly": true,
+  "permissions": {
+    "defaultMode": "dontAsk",
+    "disableBypassPermissionsMode": "disable",
+    "allow": ["Bash(bao-cao xem *)"],
+    "deny": [
+      "Read(~/.ssh/**)",
+      "Bash(bao-cao xoa *)"
+    ]
+  },
+  "allowManagedHooksOnly": true,
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python /opt/thien-an/soat_lenh.py",
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}

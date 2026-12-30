@@ -1,0 +1,32 @@
+{
+  "sandbox": {
+    "enabled": true,
+    "network": {
+      "allowedDomains": ["git.thien-an.example", "goi.thien-an.example"]
+    }
+  },
+  "permissions": {
+    "defaultMode": "default",
+    "allow": ["Bash(bao-cao xem *)"],
+    "ask": ["Bash(bao-cao xoa *)"],
+    "deny": [
+      "Bash(cat ~/.ssh/*)",
+      "Bash(echo $KHO_THUOC_TOKEN)",
+      "Bash(bao-cao *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python /opt/thien-an/soat_lenh.py",
+            "async": true
+          }
+        ]
+      }
+    ]
+  }
+}

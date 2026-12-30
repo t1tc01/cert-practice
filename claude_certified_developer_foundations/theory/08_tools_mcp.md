@@ -2,7 +2,7 @@
 
 > Thiết kế tool để model gọi đúng, xây MCP server với transport phù hợp, và chọn đúng cơ chế capability.
 
-Thực hành: [lab_offline bài 9](../lab_offline/README.md), [lab vòng lặp tool](../lab_messages_api/02_tool_use_loop.md)
+Thực hành: [lab bám đề 8.1–8.4](../lab_de_thi/huong_dan/mang_8.md), [lab_offline bài 9](../lab_offline/README.md), [lab vòng lặp tool](../lab_messages_api/02_tool_use_loop.md)
 
 ## 1. Định nghĩa gốc
 

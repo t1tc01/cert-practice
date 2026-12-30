@@ -71,7 +71,7 @@ Bài đầy đủ: [01_agents_workflows](01_agents_workflows.md)
   - [Vòng lặp](01_agents_workflows.md#4-vòng-lặp-đúng): tiếp tục khi `tool_use`, xong khi `end_turn`, giới hạn cứng nằm ở harness.
   - [Hook dạng lệnh shell](01_agents_workflows.md#5-hook): exit 2 thì chặn, exit 1 thì tool vẫn chạy.
   - [Chẩn đoán](01_agents_workflows.md#6-bảng-chẩn-đoán): gọi tên pattern còn thiếu, đừng tăng số lượt.
-- **Luyện:** [đề mảng 1](de_mang_1.md) · [câu B1–B2](luyen_tap.md#b1-agents-điều-tra-mở) · [lab agent](../lab_agents_workflows/README.md)
+- **Luyện:** [đề mảng 1](de_mang_1.md) · [câu B1–B2](luyen_tap.md#b1-agents-điều-tra-mở) · [lab agent](../lab_agents_workflows/README.md) · [lab bám đề 1.4](../lab_de_thi/huong_dan/mang_1.md)
 
 ## 1b. Claude Agent SDK
 
@@ -95,7 +95,7 @@ Bài đầy đủ: [01b_agent_sdk](01b_agent_sdk.md)
   - [Khi nào nên dùng](01b_agent_sdk.md#khi-nào-nên-và-không-nên-dùng): đọc nhiều trả ít, hoặc các phần độc lập.
   - [Điều phối](01b_agent_sdk.md#điều-phối-nhiều-subagent): kết quả dài thì ghi ra file, trả đường dẫn kèm tóm tắt.
 - **Tra nhanh:** [từ triệu chứng tới chỗ sửa](01b_agent_sdk.md#7-đọc-triệu-chứng-tìm-chỗ-sửa)
-- **Luyện:** [đề mảng 1](de_mang_1.md)
+- **Luyện:** [đề mảng 1](de_mang_1.md) · [lab bám đề 1.1–1.3](../lab_de_thi/huong_dan/mang_1.md)
 
 ## 2. Applications and Integration
 
@@ -138,7 +138,7 @@ Bài đầy đủ: [02_applications_integration](02_applications_integration.md)
   - [Rate limit](02_applications_integration.md#rate-limit-và-trần-chi-tiêu): tính theo tổ chức, đọc cache không tính; hết trần chi tiêu thì ngừng retry.
   - [Nơi chạy](02_applications_integration.md#dữ-liệu-ở-nước-nào-chạy-trên-nền-nào): `inference_geo`, và những thứ Bedrock không có.
   - [Files API](02_applications_integration.md#files-api): `.docx` và `.xlsx` phải chuyển đổi trước, không nhận `file_id` từ người dùng cuối.
-- **Luyện:** [đề mảng 2](de_mang_2.md) · [câu A1–A8](luyen_tap.md#a1-tool-call-bị-cắt-giữa-chuỗi) · [câu B3–B4](luyen_tap.md#b3-integration-lỗi-429) · [lab Messages API](../lab_messages_api/README.md) · [lab ranh giới](../lab_app_boundary/README.md) · [lab offline 1–2](../lab_offline/README.md)
+- **Luyện:** [đề mảng 2](de_mang_2.md) · [câu A1–A8](luyen_tap.md#a1-tool-call-bị-cắt-giữa-chuỗi) · [câu B3–B4](luyen_tap.md#b3-integration-lỗi-429) · [lab Messages API](../lab_messages_api/README.md) · [lab ranh giới](../lab_app_boundary/README.md) · [lab offline 1–2](../lab_offline/README.md) · [lab bám đề 2.1–2.4](../lab_de_thi/huong_dan/mang_2.md)
 
 ## 3. Claude Code
 
@@ -169,7 +169,7 @@ Bài đầy đủ: [03_claude_code](03_claude_code.md)
   - [Hook dùng model](03_claude_code.md#hook-dùng-model-để-phán-đoán): `type: "prompt"` cho việc cần phán đoán, như "đã xong hết chưa".
   - [Viết skill](03_claude_code.md#viết-skill-cho-đúng): không được gọi thì sửa `description`.
   - [Plugin](03_claude_code.md#plugin): marketplace bên thứ ba mặc định không tự cập nhật; chỉ `plugin.json` nằm trong `.claude-plugin/`.
-- **Luyện:** [đề mảng 3](de_mang_3.md) · [câu B5–B7](luyen_tap.md#b5-claude-code-quy-trình-phát-hành) · [lab hook thật](../lab_agents_workflows/04_claude_code_hooks/README.md)
+- **Luyện:** [đề mảng 3](de_mang_3.md) · [câu B5–B7](luyen_tap.md#b5-claude-code-quy-trình-phát-hành) · [lab hook thật](../lab_agents_workflows/04_claude_code_hooks/README.md) · [lab bám đề 3.1–3.3](../lab_de_thi/huong_dan/mang_3.md)
 
 ## 4. Eval, Testing, and Debugging
 
@@ -197,7 +197,7 @@ Bài đầy đủ: [04_eval_testing_debugging](04_eval_testing_debugging.md)
   - [Chẩn đoán](04_eval_testing_debugging.md#7-chẩn-đoán-failure-mode): trước tiên xem model thực sự nhận được gì.
   - [Bảng triệu chứng](04_eval_testing_debugging.md#bảng-tra-triệu-chứng--chỗ-hỏng): đọc `stop_reason` trước khi đọc nội dung.
   - [Mã lỗi hay đánh lừa](04_eval_testing_debugging.md#mã-lỗi-hay-đánh-lừa): 400 cũng có thể là hết trần chi tiêu.
-- **Luyện:** [đề mảng 4](de_mang_4.md) · [câu B8–B9](luyen_tap.md#b8-eval-prompt-mới) · [lab offline 3–4](../lab_offline/README.md)
+- **Luyện:** [đề mảng 4](de_mang_4.md) · [câu B8–B9](luyen_tap.md#b8-eval-prompt-mới) · [lab offline 3–4](../lab_offline/README.md) · [lab bám đề 4.1–4.4](../lab_de_thi/huong_dan/mang_4.md)
 
 ## 5. Model Selection and Optimization
 
@@ -231,7 +231,7 @@ Bài đầy đủ: [05_model_selection_optimization](05_model_selection_optimiza
   - [Chọn TTL](05_model_selection_optimization.md#chọn-ttl-theo-khoảng-cách-giữa-hai-request): cách nhau 5 phút tới 1 giờ thì dùng `ttl: "1h"`.
   - [Kẻ phá cache](05_model_selection_optimization.md#kẻ-phá-cache-thầm-lặng): thời gian ở đầu prompt, đổi bộ tool, đổi model.
   - [Đọc bệnh từ `usage`](05_model_selection_optimization.md#đọc-bệnh-từ-usage): ghi hoài mà không đọc là prefix đổi hoặc quá TTL.
-- **Luyện:** [đề mảng 5](de_mang_5.md) · [câu B10–B12](luyen_tap.md#b10-model-test-không-ổn-định) · [lab offline 5](../lab_offline/README.md)
+- **Luyện:** [đề mảng 5](de_mang_5.md) · [câu B10–B12](luyen_tap.md#b10-model-test-không-ổn-định) · [lab offline 5](../lab_offline/README.md) · [lab bám đề 5.1–5.3](../lab_de_thi/huong_dan/mang_5.md)
 
 ## 6. Prompt and Context Engineering
 
@@ -258,7 +258,7 @@ Bài đầy đủ: [06_prompt_context_engineering](06_prompt_context_engineering
   - [Trích dẫn rộng hay hẹp](06_prompt_context_engineering.md#trích-dẫn-rộng-hay-hẹp-là-do-cách-chia-khối): khối nguồn ngắn thì trích dẫn hẹp.
   - [Retrieval tìm sót](06_prompt_context_engineering.md#retrieval-tìm-sót-bốn-cách-sửa-cho-bốn-nguyên-nhân): thêm bối cảnh, BM25, rerank, hoặc hỏi thẳng hệ thống đang chạy.
   - [Full-context hay retrieval](06_prompt_context_engineering.md#full-context-hay-retrieval): nhỏ và ổn định thì đưa hết kèm cache, lớn và đổi nhanh thì truy xuất.
-- **Luyện:** [đề mảng 6](de_mang_6.md) · [câu B13–B14](luyen_tap.md#b13-prompt-edge-case) · [lab offline 6–7](../lab_offline/README.md)
+- **Luyện:** [đề mảng 6](de_mang_6.md) · [câu B13–B14](luyen_tap.md#b13-prompt-edge-case) · [lab offline 6–7](../lab_offline/README.md) · [lab bám đề 6.1–6.4](../lab_de_thi/huong_dan/mang_6.md)
 
 ## 7. Security and Safety
 
@@ -288,7 +288,7 @@ Bài đầy đủ: [07_security_safety](07_security_safety.md)
 - **Dữ liệu và phát hành**
   - [Dữ liệu của khách](07_security_safety.md#dữ-liệu-của-khách-gửi-ít-tách-riêng): che trước khi gửi, tra quyền với file ở server.
   - [Phát hành an toàn](07_security_safety.md#phát-hành-thay-đổi-về-an-toàn): canary có ngưỡng riêng cho nhóm ca tấn công.
-- **Luyện:** [đề mảng 7](de_mang_7.md) · [câu B15–B16](luyen_tap.md#b15-security-agent-đọc-web) · [lab offline 8](../lab_offline/README.md)
+- **Luyện:** [đề mảng 7](de_mang_7.md) · [câu B15–B16](luyen_tap.md#b15-security-agent-đọc-web) · [lab offline 8](../lab_offline/README.md) · [lab bám đề 7.1–7.4](../lab_de_thi/huong_dan/mang_7.md)
 
 ## 8. Tools and MCP
 
@@ -327,7 +327,7 @@ Bài đầy đủ: [08_tools_mcp](08_tools_mcp.md)
   - [Tool, MCP hay Skill](08_tools_mcp.md#4-chọn-cơ-chế-capability): MCP cho khả năng kết nối, Skill cho cách làm.
   - [Đọc yêu cầu, chọn cơ chế](08_tools_mcp.md#đọc-yêu-cầu-chọn-cơ-chế): bảng tra nhanh theo từng loại yêu cầu.
   - [Skill trên API](08_tools_mcp.md#skill-chạy-trên-api-khác-gì-trong-claude-code): chạy trong container không có mạng, không tự đồng bộ.
-- **Luyện:** [đề mảng 8](de_mang_8.md) · [câu B17–B18](luyen_tap.md#b17-tools-tool-trả-quá-nhiều) · [lab offline 9](../lab_offline/README.md)
+- **Luyện:** [đề mảng 8](de_mang_8.md) · [câu B17–B18](luyen_tap.md#b17-tools-tool-trả-quá-nhiều) · [lab offline 9](../lab_offline/README.md) · [lab bám đề 8.1–8.4](../lab_de_thi/huong_dan/mang_8.md)
 
 ## Luyện thi
 

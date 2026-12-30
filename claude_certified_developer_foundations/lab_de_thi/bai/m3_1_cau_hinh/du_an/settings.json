@@ -1,0 +1,17 @@
+{
+  // Cấu hình chung của đội Sao Mai
+  "model": "opus",
+  "permissions": {
+    "allow": [
+      "Bash(npm run test*)",
+      "Bash(python cong_cu/xem_hanh_trinh.py *)"
+    ],
+    "ask": [
+      "Bash(python cong_cu/xoa_hanh_trinh.py *)"
+    ],
+    "deny": [
+      "Read(/.env)",
+      "Write(./hop_dong/**)",
+    ]
+  }
+}

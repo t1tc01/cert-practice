@@ -1,6 +1,6 @@
 # Lab offline: chạy không cần API key, 0 đồng
 
-Chín bài cho các mảng chưa có lab. Chỉ dùng thư viện chuẩn của Python (3.10 trở lên). Phần "model" và "máy chủ" được giả lập, nhờ vậy bạn thấy được những ca hiếm khó gây ra trên API thật.
+Chín bài ngắn để nhìn tận mắt từng cơ chế. Muốn tự sửa code và được chấm thì sang [lab_de_thi](../lab_de_thi/README.md). Chỉ dùng thư viện chuẩn của Python (3.10 trở lên). Phần "model" và "máy chủ" được giả lập, nhờ vậy bạn thấy được những ca hiếm khó gây ra trên API thật.
 
 ```powershell
 cd claude_certified_developer_foundations\lab_offline

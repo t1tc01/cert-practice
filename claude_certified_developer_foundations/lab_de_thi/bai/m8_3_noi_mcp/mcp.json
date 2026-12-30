@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "lich": {
+      "url": "https://mcp.lich-cuoi.example/mcp",
+      "headers": {"Authorization": "Bearer token-that-cua-lan"}
+    },
+    "kho_hoa": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["C:/Users/lan/tiec-cuoi/servers/kho_hoa.py"],
+      "env": {"KHO_HOA_KEY": "khoa-that-cua-lan"}
+    },
+    "nhac_rieng_cua_lan": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["C:/Users/lan/nhac/server.py"]
+    }
+  }
+}

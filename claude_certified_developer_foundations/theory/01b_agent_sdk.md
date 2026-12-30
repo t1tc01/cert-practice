@@ -6,6 +6,8 @@
 
 Tên tuỳ chọn viết theo Python. TypeScript dùng camelCase: `allowed_tools` → `allowedTools`, `can_use_tool` → `canUseTool`, `on_failure` → `onFailure`.
 
+Thực hành: [lab bám đề 1.1–1.3](../lab_de_thi/huong_dan/mang_1.md)
+
 ## 1. Định nghĩa gốc
 
 | Khái niệm | Định nghĩa | Đừng nhầm với |

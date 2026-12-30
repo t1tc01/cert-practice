@@ -1,0 +1,7 @@
+{
+  "availableModels": ["sonnet", "haiku"],
+  "enforceAvailableModels": true,
+  "permissions": {
+    "deny": ["Read(**/.env)"]
+  }
+}

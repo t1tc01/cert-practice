@@ -1,0 +1,19 @@
+{
+  "mcp_servers": [
+    {
+      "type": "url",
+      "url": "https://mcp.kho-thuoc.example/mcp",
+      "name": "kho-thuoc"
+    }
+  ],
+  "tools": [
+    {
+      "type": "mcp_toolset",
+      "mcp_server_name": "kho-thuoc",
+      "default_config": { "enabled": false },
+      "configs": {
+        "tim_lo_thuoc": { "enabled": true }
+      }
+    }
+  ]
+}

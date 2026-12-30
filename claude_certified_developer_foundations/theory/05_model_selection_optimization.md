@@ -2,7 +2,7 @@
 
 > Dự đoán hành vi từ token, sampling và thinking; chọn tier theo ràng buộc quyết định; xử lý nguồn chi phí lớn nhất trước.
 
-Thực hành: [lab_offline bài 5](../lab_offline/README.md)
+Thực hành: [lab bám đề 5.1–5.3](../lab_de_thi/huong_dan/mang_5.md), [lab_offline bài 5](../lab_offline/README.md)
 
 ## 1. Cơ chế sinh
 

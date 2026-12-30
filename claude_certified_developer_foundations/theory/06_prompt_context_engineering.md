@@ -2,7 +2,7 @@
 
 > Giữ phiên dài khoẻ mạnh, sửa prompt dựa trên bằng chứng, bảo vệ code phía sau khỏi output hỏng, và neo câu trả lời vào nguồn.
 
-Thực hành: [lab_offline bài 6, 7](../lab_offline/README.md)
+Thực hành: [lab bám đề 6.1–6.4](../lab_de_thi/huong_dan/mang_6.md), [lab_offline bài 6, 7](../lab_offline/README.md)
 
 ## 1. Định nghĩa gốc
 
