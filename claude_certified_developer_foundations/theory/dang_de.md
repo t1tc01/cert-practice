@@ -2,7 +2,7 @@
 
 > Nhận ra đề đang hỏi loại gì, tự đoán hình dạng đáp án trước khi đọc các lựa chọn, rồi dùng mẹo để loại phần còn lại.
 
-Các con số trong bài đếm trên năm bộ đề luyện, đã bỏ câu trùng:
+Các con số trong bài đếm trên tám bộ đề luyện, đã bỏ câu trùng:
 
 | | Mảng | Số câu | Số lựa chọn | Chọn bừa một lựa chọn |
 |---|---|---|---|---|
@@ -11,8 +11,11 @@ Các con số trong bài đếm trên năm bộ đề luyện, đã bỏ câu tr
 | **Bộ 3** | Model Selection and Optimization | 150 | 618 | đúng 28% |
 | **Bộ 4** | Prompt and Context Engineering | 139 | 573 | đúng 28% |
 | **Bộ 5** | Tools and MCP | 110 | 460 | đúng 29% |
+| **Bộ 6** | Claude Code | 70 | 284 | đúng 26% |
+| **Bộ 7** | Security and Safety | 87 | 366 | đúng 30% |
+| **Bộ 8** | Eval, Testing, and Debugging | 82 | 338 | đúng 28% |
 
-**Giới hạn:** số liệu đếm bằng từ khoá nên là ước lượng, và mới có năm mảng. Bảng ở mục 3 so bộ 1 với bộ 2; [bộ 3](#riêng-bộ-3-chọn-model-và-tối-ưu), [bộ 4](#riêng-bộ-4-prompt-và-context) và [bộ 5](#riêng-bộ-5-tool-và-mcp) có bảng riêng. Đề thật có thể khác. Các ví dụ dưới đây là tự soạn, không phải câu trong đề.
+**Giới hạn:** số liệu đếm bằng từ khoá nên là ước lượng. Bảng ở mục 3 so bộ 1 với bộ 2; [bộ 3](#riêng-bộ-3-chọn-model-và-tối-ưu), [bộ 4](#riêng-bộ-4-prompt-và-context), [bộ 5](#riêng-bộ-5-tool-và-mcp), [bộ 6](#riêng-bộ-6-claude-code), [bộ 7](#riêng-bộ-7-bảo-mật) và [bộ 8](#riêng-bộ-8-eval-và-gỡ-lỗi) có bảng riêng. Đề thật có thể khác. Các ví dụ dưới đây là tự soạn, không phải câu trong đề.
 
 **Bài học từ việc đo hai lần:** nhiều mẹo rất mạnh ở bộ 1 lại gần như vô dụng ở bộ 2. Chỉ mẹo *cặp sinh đôi* (mục 4) giữ nguyên sức mạnh ở cả hai.
 
@@ -219,6 +222,99 @@ Mảng này chủ yếu hỏi: **chọn cơ chế nào**, và **sửa ở đâu*
 3. **Chờ người duyệt ở chỗ đã muộn.** Thấy `mcp_tool_use` nghĩa là server đã chạy rồi. Muốn chờ khách bấm thì phải là client tool.
 4. **Cắt kết quả thay vì chọn kết quả.** Cắt ở 1.000 token có thể mất đúng trường cần dùng. Trả các trường cần thiết mới đúng.
 
+### Riêng bộ 6: Claude Code
+
+Mảng này hỏi: **đặt cấu hình ở file nào**, và **cơ chế nào cưỡng chế được**. Hầu hết lựa chọn là tính năng có thật, nên phải nhớ *nạp lúc nào* và *ai nhìn thấy*.
+
+| Lựa chọn nói rằng... | Đúng / xuất hiện | Vì sao |
+|---|---|---|
+| Đặt ở `~/.claude` của từng người | 1 / 21 | Đồng đội, CI và phiên cloud đều không thấy |
+| Ghi một câu vào `CLAUDE.md` hoặc prompt | 4 / 38 | Chỉ là đề nghị. Đúng khi đề hỏi sự thật luôn liên quan |
+| `user-invocable: false` | 0 / 5 | Nó chặn **người** gọi, không chặn Claude |
+| Đổi sang `acceptEdits` | 1 / 9 | Chỉ duyệt sẵn việc sửa file |
+| Auto memory | 0 / 3 | Chỉ nằm trên máy bạn |
+| Viết lại cho mạnh hơn | 2 / 9 | Cả hai lần đúng đều là sửa **`description` của skill** |
+| Commit vào repo | 11 / 28 | Đúng khi cả đội, CI hoặc cloud cần |
+| Deny rule | 3 / 4 | Đúng khi "không bao giờ được" |
+| `disable-model-invocation: true` | 3 / 5 | Đúng khi chỉ người được khởi động |
+| Plugin | 6 / 13 | Đúng khi nhiều repo cần cùng một bộ, có phiên bản |
+
+**Bốn câu hỏi để giải nhanh:**
+
+1. **Ai cần nó?** Riêng tôi thì `~/.claude` hoặc `.local`. Cả đội thì commit. Nhiều repo thì plugin. Bắt buộc cả công ty thì managed.
+2. **Nó chạy ở đâu?** Phiên cloud và CI chỉ thấy thứ **đã commit**.
+3. **Đề nghị hay bắt buộc?** Bắt buộc thì hook hoặc deny. "Hỏi trước" mà ai cũng bấm đồng ý thì đổi sang deny.
+4. **Được nạp lúc nào?** Mọi phiên, khi đụng file, khi gõ lệnh, hay khi có sự kiện.
+
+**Ba kiểu bẫy riêng của mảng này:**
+
+1. **Đúng tính năng, sai scope.** Hook viết đúng nhưng nằm ở file cá nhân.
+2. **Nhầm duyệt sẵn với giới hạn.** `allowed-tools` và `--allowedTools` không cấm tool nào khác. Muốn khoá thì thêm `dontAsk` hoặc deny.
+3. **Hook chạy mà không chặn.** `exit 1`, `PostToolUse`, hook async, hoặc hook bị hỏng.
+
+### Riêng bộ 7: bảo mật
+
+Mảng này hỏi một câu duy nhất dưới nhiều dạng: **nếu model bị lừa hoàn toàn, thứ gì vẫn còn chặn được?**
+
+| Lựa chọn nói rằng... | Đúng / xuất hiện | Vì sao |
+|---|---|---|
+| Dặn model trong prompt hoặc `CLAUDE.md` | 6 / 77 | Lần đúng là khi đề hỏi *chỉ dẫn của mình đặt ở đâu*, hoặc thêm vào bên cạnh lớp cưỡng chế |
+| Mã hoá, đổi sang Base64 | 0 / 6 | Không đổi được ai có quyền làm gì |
+| Ghi log, cảnh báo, soát lại sau | 4 / 28 | Việc đã xảy ra rồi. Đúng khi đề hỏi *phát hiện* |
+| Chỉ xoay vòng key | 3 / 13 | Key mới lại lộ đúng chỗ cũ |
+| Bọc thẻ XML hoặc JSON | 3 / 14 | Giúp phân biệt, không chặn được |
+| Classifier lọc trước | 6 / 23 | Một lớp có ích, không thay được lớp cưỡng chế |
+| Hook | 14 / 42 | Đúng khi là `PreToolUse` và chặn thật |
+| Người duyệt | 16 / 35 | Đúng cho việc không hoàn tác được |
+| Quyền hẹp, đúng phạm vi | 22 / 44 | Đúng một nửa. Xem có hẹp **đúng chỗ** không |
+| Deny rule | 11 / 23 | Sai khi đề có script hoặc lệnh shell viết kiểu khác |
+| Sandbox, cô lập | 9 / 16 | Đúng khi lo về lệnh shell |
+| Kiểm tra trong code của tool | 8 / 12 | Tỷ lệ cao nhất: mọi lệnh gọi đều đi qua |
+
+**Bốn câu hỏi để giải nhanh:**
+
+1. **Chỗ kiểm tra có đi vòng qua được không?** Regex trên câu lệnh thì được. Hệ điều hành và code của tool thì không.
+2. **Danh tính và số tiền lấy từ đâu?** Từ phiên đăng nhập và database thì đúng. Từ tham số model điền thì sai.
+3. **Khi lớp kiểm tra bị hỏng thì sao?** Cho qua là sai.
+4. **Code chạy ở đâu?** CI thì WIF. App iOS thì App Attest. Trình duyệt thì qua backend. Dịch vụ chung thì service account.
+
+**Ba kiểu bẫy riêng của mảng này:**
+
+1. **Đúng lớp, sai thứ tự.** Key bị lộ mà việc đầu tiên là dọn lịch sử git. Đổi key theo lịch mà xoá key cũ trước khi triển khai key mới.
+2. **Hẹp ở một chỗ, rộng ở chỗ khác.** Cấm `Write` nhưng để Bash. Allowlist domain nhưng cho cả `github.com`. WIF cho mọi repo của công ty.
+3. **Tin vào lời khai.** Annotation của server lạ, `file_id` do client gửi, model tự nói "đã được duyệt".
+
+### Riêng bộ 8: eval và gỡ lỗi
+
+Khoảng một nửa số câu là **đọc trace rồi tìm gốc lỗi**, nửa còn lại là **thiết kế eval**. Mảng này có nhiều lựa chọn "nghe rất siêng" nhất: chạy lại nhiều lần, thêm nhiều ví dụ, theo dõi thêm.
+
+| Lựa chọn nói rằng... | Đúng / xuất hiện | Vì sao |
+|---|---|---|
+| Tăng giới hạn, đổi model lớn hơn | 2 / 29 | Một lần là `max_tokens` khi `stop_reason` nói vậy, một lần là trần chi tiêu tự đặt |
+| Lấy điểm trung bình, điểm chung | 1 / 27 | Che mất đúng nhóm đang hỏng |
+| Hạ temperature | 0 / 4 | Đo một cấu hình khác bản chạy thật |
+| Thêm **nhiều** ca hơn, không nói loại nào | 0 / 6 | Thiếu *loại*, không thiếu số lượng |
+| Dựa vào mức tự tin model khai | 0 / 7 | Model tự chấm mình |
+| Retry, backoff | 4 / 24 | Chỉ đúng với lỗi tạm thời |
+| Chạy lại nhiều lần | 9 / 44 | Đúng khi đề hỏi về **độ ổn định** |
+| Sửa prompt | 10 / 36 | Đúng khi trace cho thấy model làm **đúng theo** câu chữ hiện có |
+| Judge hoặc rubric | 14 / 57 | Sai khi code kiểm tra được |
+| Đọc trace, ghi log đầy đủ | 14 / 32 | Đúng khi **chưa biết** nguyên nhân |
+| Chấm riêng từng nhóm, từng tiêu chí | 5 / 9 | Ngược với điểm chung |
+
+**Bốn câu hỏi để giải nhanh:**
+
+1. **`stop_reason` hoặc mã lỗi là gì?** Có trong đề thì nó gần như chỉ thẳng đáp án. Tra [bảng triệu chứng](04_eval_testing_debugging.md#bảng-tra-triệu-chứng--chỗ-hỏng).
+2. **Đã biết nguyên nhân chưa?** Chưa thì chọn cách tìm ra nó. Rồi thì chọn cách sửa đúng chỗ đó.
+3. **Con số đang đo có phải điều đề lo không?** Không thì đổi phép đo, đừng đổi prompt.
+4. **Code có tự kiểm tra được không?** Được thì bỏ các lựa chọn dùng judge.
+
+**Ba kiểu bẫy riêng của mảng này:**
+
+1. **Tin lời agent.** "Yêu cầu nó xác nhận đã xong", "thêm trường `tests_passed`". Phải hỏi database hoặc tự chạy test.
+2. **Ổn định bị coi là đúng.** Judge chấm giống nhau mười lần vẫn có thể sai cả mười lần.
+3. **Đổi hai thứ một lúc.** Prompt mới chấm bằng rubric mới thì điểm tăng không nói lên điều gì.
+
 ### Nhóm câu bị bỏ trống ở bộ 1 và 2
 
 Phân tích thêm 172 câu chưa làm (9 câu bộ 1, 163 câu bộ 2). Chúng hay rơi vào sáu nhóm dưới đây, phần lớn là chuyện vận hành chứ không phải viết prompt:
@@ -252,7 +348,7 @@ Phân tích thêm 172 câu chưa làm (9 câu bộ 1, 163 câu bộ 2). Chúng h
 
 Khi hai lựa chọn có câu chữ gần giống nhau, đáp án đúng nằm trong cặp đó ở **27 / 28 câu** của bộ 1 và **22 / 23 câu** của bộ 2. Chỉ một phần nhỏ số câu có cặp như vậy, nhưng gặp thì rất đáng tin. Người ra đề viết đáp án đúng, rồi đổi một chi tiết để làm bẫy.
 
-Bộ 4 ít cặp như vậy hơn hẳn. Tính các cặp trùng nhau từ một nửa số từ trở lên thì có 9 câu, và đáp án đúng nằm trong cặp ở 8 câu. Bộ 5 cũng ra đúng 8 / 9 câu.
+Bộ 4 ít cặp như vậy hơn hẳn. Tính các cặp trùng nhau từ một nửa số từ trở lên thì có 9 câu, và đáp án đúng nằm trong cặp ở 8 câu. Bộ 5 cũng ra đúng 8 / 9 câu, bộ 6 là 12 / 13, bộ 7 là 4 / 5, bộ 8 là 6 / 6.
 
 Cách làm: bỏ qua phần giống nhau, tìm **đúng chỗ khác**, rồi hỏi chỗ khác đó ứng với ràng buộc nào trong đề.
 
@@ -298,6 +394,16 @@ Cách làm: bỏ qua phần giống nhau, tìm **đúng chỗ khác**, rồi h�
 | Kết quả rỗng / `is_error` kèm lý do | `is_error`, nếu **không tra được** |
 | Liệt kê tool cấm / liệt kê tool cho phép | Cho phép, để tool mới tự động bị tắt |
 | Kiểu chuỗi / kiểu số cho số tiền | Số, kèm đơn vị trong mô tả |
+| `~/.claude/settings.json` / `.claude/settings.json` đã commit | Đã commit, nếu cloud, CI hoặc đồng đội cần |
+| `ask` / `deny` | `deny`, nếu không bao giờ được làm |
+| `exit 1` / `exit 2` | `exit 2`, nếu phải chặn |
+| `disallowedTools` / `tools` của subagent | `tools`, nếu muốn khoá chặt. Liệt kê cái cấm thì sót Bash và MCP |
+| Tạo key mới trước / xoá key cũ trước | Tạo mới trước, nếu đổi theo lịch. Chặn key cũ trước, nếu **bị lộ** |
+| Key cá nhân / key của service account | Service account, nếu là dịch vụ chạy chung |
+| Chỉ ghim repo / ghim repo **và nhánh** | Cả hai |
+| pass@k / pass^k | pass^k, nếu khách cần lần nào cũng đúng |
+| Khớp chuỗi lệnh gọi / kiểm tra trạng thái cuối | Trạng thái cuối, trừ khi thứ tự là yêu cầu an toàn |
+| Một judge nhiều tiêu chí / mỗi tiêu chí một judge | Mỗi tiêu chí một judge |
 
 ## 5. Ngoại lệ: khi mẹo quay lại cắn bạn
 
@@ -328,13 +434,13 @@ Phân biệt bằng một câu hỏi: *model **đã được dặn** mà vẫn l
 
 ## 6. Mẹo không có tác dụng
 
-Đo trên các câu chọn một: 157 câu ở bộ 1, 216 câu ở bộ 2, 130 câu ở bộ 3, 119 câu ở bộ 4, 87 câu ở bộ 5.
+Đo trên các câu chọn một: 157 câu ở bộ 1, 216 câu ở bộ 2, 130 câu ở bộ 3, 119 câu ở bộ 4, 87 câu ở bộ 5, 65 câu ở bộ 6, 65 câu ở bộ 7, 71 câu ở bộ 8.
 
-| Mẹo truyền miệng | Bộ 1 | Bộ 2 | Bộ 3 | Bộ 4 | Bộ 5 |
-|---|---|---|---|---|---|
-| Chọn câu dài nhất | đúng 17% | đúng 20% | đúng 21% | đúng 21% | đúng 17% |
-| Chọn câu ngắn nhất | đúng 22% | đúng 19% | đúng 15% | đúng 15% | đúng 16% |
-| Thiên về một chữ cái | A 41, B 38, C 43, D 35 | A 63, B 56, C 42, D 55 | A 30, B 35, C 38, D 27 | A 29, B 21, C 27, D 42 | A 18, B 27, C 22, D 20 |
+| Mẹo truyền miệng | Bộ 1 | Bộ 2 | Bộ 3 | Bộ 4 | Bộ 5 | Bộ 6 | Bộ 7 | Bộ 8 |
+|---|---|---|---|---|---|---|---|---|
+| Chọn câu dài nhất | đúng 17% | đúng 20% | đúng 21% | đúng 21% | đúng 17% | đúng 17% | đúng 18% | đúng 13% |
+| Chọn câu ngắn nhất | đúng 22% | đúng 19% | đúng 15% | đúng 15% | đúng 16% | đúng 17% | đúng 18% | đúng 20% |
+| Thiên về một chữ cái | A 41, B 38, C 43, D 35 | A 63, B 56, C 42, D 55 | A 30, B 35, C 38, D 27 | A 29, B 21, C 27, D 42 | A 18, B 27, C 22, D 20 | A 12, B 19, C 18, D 16 | chưa đo | A 23, B 18, C 18, D 12 |
 
 Hai mẹo đầu còn thua đoán bừa. Chữ D nhiều hơn ở bộ 4, nhưng lại ít nhất ở bộ 1 và bộ 3, nên không dựa vào được.
 
@@ -362,4 +468,4 @@ Dấu hiệu lần sau:    "delegation prompt holds only..." → thiếu thông 
 
 Sau vài chục câu, dòng thứ hai sẽ lặp lại. Đó là thứ cần sửa, hơn là từng câu riêng lẻ.
 
-Luyện tiếp: [Đề mảng 1](de_mang_1.md) · [Đề mảng 2](de_mang_2.md) · [Đề mảng 5](de_mang_5.md) · [Đề mảng 6](de_mang_6.md) · [Đề mảng 8](de_mang_8.md) · [Đề trộn 60 câu](de_thi_thu.md) · [Luyện tập có đáp án](luyen_tap.md) · Tra cứu: [bài 1b](01b_agent_sdk.md) · [Từ điển](tu_dien.md)
+Luyện tiếp: [Đề mảng 1](de_mang_1.md) · [Đề mảng 2](de_mang_2.md) · [Đề mảng 3](de_mang_3.md) · [Đề mảng 4](de_mang_4.md) · [Đề mảng 5](de_mang_5.md) · [Đề mảng 6](de_mang_6.md) · [Đề mảng 7](de_mang_7.md) · [Đề mảng 8](de_mang_8.md) · [Đề trộn 60 câu](de_thi_thu.md) · [Luyện tập có đáp án](luyen_tap.md) · Tra cứu: [bài 1b](01b_agent_sdk.md) · [Từ điển](tu_dien.md)

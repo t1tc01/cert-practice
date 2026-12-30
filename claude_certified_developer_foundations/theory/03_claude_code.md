@@ -44,6 +44,29 @@ Thực hành: [lab hook thật](../lab_agents_workflows/04_claude_code_hooks/REA
 
 **Nên ghi:** lệnh build/test, quy ước, kiến trúc, điều dễ nhầm. **Không nên ghi:** quy trình dài chỉ thỉnh thoảng dùng (→ Skill), luật cho một loại file (→ rules file), điều bắt buộc mỗi lần (→ hook).
 
+### File nào được nạp khi bạn mở phiên ở một thư mục con?
+
+Bạn đứng ở `repo/api/` rồi gõ `claude`:
+
+```
+repo/CLAUDE.md               nạp ngay      ở TRÊN chỗ bạn đứng
+repo/api/CLAUDE.md           nạp ngay      chính chỗ bạn đứng
+repo/api/thanh_toan/CLAUDE.md   chờ        ở DƯỚI: nạp khi Claude đụng tới file trong đó
+repo/web/CLAUDE.md           không nạp     nhánh khác, nằm ngoài thư mục đang đứng
+```
+
+`/context all` liệt kê những file nạp **lúc mở phiên**. File ở thư mục con không hiện ở đó là bình thường: khi nào được nạp, terminal hiện dòng `Loaded`.
+
+| Câu hỏi | Trả lời |
+|---|---|
+| Repo có sẵn `AGENTS.md` cho công cụ khác | Không có `CLAUDE.md` nào thì Claude tự đọc `AGENTS.md`. Đã có `CLAUDE.md` thì thêm dòng `@AGENTS.md` vào đó. Đừng chép ra hai bản |
+| Tôi thêm `CLAUDE.local.md` thì `AGENTS.md` hết tác dụng | Đúng thiết kế: file này cũng tính là `CLAUDE.md`. Cách sửa cho cả đội vẫn là commit một `CLAUDE.md` có `@AGENTS.md` |
+| `claude --add-dir ../chung` mà `CLAUDE.md` bên đó không được đọc | `--add-dir` chỉ cho **quyền đọc và sửa file**. Muốn nạp cả chỉ dẫn thì đặt `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` |
+| Repo lớn, `CLAUDE.md` của đội khác cứ được nạp | `claudeMdExcludes` trong settings. Không loại được bản managed |
+| Ghi chú riêng tôi muốn đồng đội cũng có | Chuyển từ `CLAUDE.local.md` sang `CLAUDE.md` rồi commit |
+
+Nguồn: [Memory, mục "How CLAUDE.md files load"](https://code.claude.com/docs/en/memory#how-claude-md-files-load) và ["AGENTS.md"](https://code.claude.com/docs/en/memory#agents-md) (đọc thẳng `AGENTS.md` cần v2.1.277 trở lên)
+
 ## 3. Settings và thứ tự ưu tiên
 
 ```
@@ -111,6 +134,19 @@ Managed settings có hai đường phát. **Server-managed** được tải từ
 | `dontAsk` | Từ chối mọi thứ đáng lẽ phải hỏi | CI khoá chặt |
 | `bypassPermissions` | Bỏ qua gần hết việc hỏi | **Chỉ** trong container hoặc VM cô lập |
 
+### Bốn chỗ hay nhầm về quyền
+
+| Tình huống | Vì sao | Làm |
+|---|---|---|
+| Đặt `"defaultMode": "bypassPermissions"` trong `.claude/settings.json` mà không có tác dụng | Repo không được tự nới quyền cho mình. `auto` cũng vậy | Đặt ở settings cá nhân, managed, hoặc cờ `--permission-mode` |
+| Luật `ask` cho `git push --force`, nhưng ai cũng bấm đồng ý | Hỏi mà không ai đọc thì như không hỏi | Việc **không bao giờ** được làm thì dùng `deny` |
+| CI đang chạy `--dangerously-skip-permissions` | Mọi lệnh đều chạy được, kể cả lệnh bị dụ | `--permission-mode dontAsk` và liệt kê đúng lệnh cần ở `--allowedTools` |
+| Không cho sửa `migrations/`, nhưng vẫn cần đọc | | `"deny": ["Edit(./migrations/**)"]`. Luật này áp cho mọi tool sửa file. Lệnh shell tự ghi file thì cần thêm [sandbox](07_security_safety.md#khoá-claude-code-cho-cả-công-ty) |
+
+Công ty muốn cấm hẳn chế độ bỏ qua quyền thì đặt `permissions.disableBypassPermissionsMode: "disable"` trong managed settings.
+
+Nguồn: [Permission modes](https://code.claude.com/docs/en/permission-modes) · [Permissions](https://code.claude.com/docs/en/permissions)
+
 ## 5. Headless và CI
 
 ```bash
@@ -125,10 +161,22 @@ claude -p "Chạy test và tóm tắt lỗi" \
 | `--allowedTools` | Quyền **hẹp**, đúng thứ công việc cần |
 | `--output-format` | `text`, `json` (kết quả, session id, chi phí), `stream-json` (từng sự kiện một dòng) |
 | `--json-schema` | Ép kết quả theo schema, đọc ở trường `structured_output` |
-| `--resume <id>` / `--continue` | Tiếp phiên cụ thể / phiên gần nhất |
+| `--resume <id>` / `--continue` | Tiếp phiên cụ thể / phiên gần nhất trong thư mục này |
+| `--fork-session` | Dùng kèm cờ trên: mở **bản sao** có id mới, phiên gốc giữ nguyên |
+| `--max-turns 20` | Trần số lượt, chỉ có trong `-p`. Mặc định **không có trần** |
+| `--permission-prompts none` | Không có ai trả lời câu hỏi quyền thì từ chối luôn, không treo |
 | `--bare` | Không nạp hook, skill, MCP, CLAUDE.md. Khởi động nhanh, nhưng **hook cũng không chạy** |
 
 Trong script, kiểm tra trường `is_error` trước khi tin `result`.
+
+Hai bước nối nhau trong CI, bước sau cần nhớ bước trước:
+
+```bash
+claude -p "Đọc thay đổi trong nhánh này, tìm lỗi logic" --add-dir ../thu-vien-chung
+claude -p --continue "Viết nhận xét cho từng lỗi" --add-dir ../thu-vien-chung   # lặp lại --add-dir
+```
+
+`--continue` khi mở phiên tương tác thì **bỏ qua** các phiên tạo bằng `-p`. Muốn chắc chắn đúng phiên thì lấy `session_id` từ JSON của bước đầu rồi dùng `--resume`.
 
 **Trust trong `-p`, thư mục chưa từng trust:**
 
@@ -165,6 +213,49 @@ Key nằm trong **repository secret**, không ghi vào file YAML.
 | `/resume`, `claude --resume` | Mở lại phiên cũ | Quay lại việc dở |
 
 Khi compact, nói rõ cần giữ gì: `/compact giữ quyết định về schema và danh sách việc còn mở`.
+
+### Thử hướng khác, hoặc quay lại
+
+| Bạn muốn | Dùng |
+|---|---|
+| Thử một hướng khác mà **giữ nguyên** cuộc trò chuyện này | `/branch` trong phiên, hoặc `claude --resume <id> --fork-session` |
+| Bỏ những sửa đổi vừa rồi, quay về lúc trước một câu lệnh | `/rewind` (hoặc bấm `Esc` hai lần khi ô nhập trống) |
+| Lấy lại file bị một lệnh Bash xoá hoặc ghi đè | **Git**. `/rewind` theo dõi file do tool sửa file đụng tới, file chỉ bị Bash đổi thì không |
+
+Vì dòng cuối, hãy commit trước khi cho Claude chạy script sửa hàng loạt.
+
+### Chạy nhiều phiên cùng lúc
+
+Hai phiên cùng sửa một thư mục thì ghi đè lên nhau. Cho mỗi phiên một **worktree**: một bản checkout riêng, nhánh riêng, chung lịch sử Git.
+
+```bash
+claude --worktree sua-dang-nhap     # tạo .claude/worktrees/sua-dang-nhap, nhánh worktree-sua-dang-nhap
+claude --worktree them-bao-cao      # mở ở terminal thứ hai
+```
+
+**Vừa mở worktree thì app báo thiếu biến môi trường?** Worktree chỉ có file Git quản lý, nên không có `.env`. Tạo file `.worktreeinclude` ở gốc repo, ghi theo cú pháp `.gitignore`:
+
+```text
+.env
+.env.local
+config/secrets.json
+```
+
+Các file bị Git bỏ qua mà khớp mẫu sẽ được tự chép vào worktree mới. Không cần commit `.env`.
+
+### Máy của tôi hay cloud?
+
+| | Remote Control | Phiên cloud (`claude --cloud "việc"`) |
+|---|---|---|
+| Chạy ở đâu | **Máy bạn**. Điện thoại chỉ là màn hình | Máy của Anthropic, thường trên bản clone mới từ GitHub |
+| Thấy file chưa commit, `~/.claude`, server nội bộ | Có | **Không**. Hãy push trước |
+| Gập laptop lại | Dừng, mở máy thì nối lại | Vẫn chạy |
+| Chọn khi | Việc cần môi trường của máy mình | Việc tự đủ trong repo, chạy qua đêm |
+
+- `claude --teleport` kéo phiên cloud **về** terminal. Không có chiều ngược lại cho phiên terminal đang mở: `--cloud "việc"` tạo phiên mới.
+- **Hook chạy ở máy tôi mà không chạy ở phiên cloud?** Nó nằm ở `~/.claude/settings.json`. Chuyển vào `.claude/settings.json` của repo rồi **commit**. Skill và lệnh cá nhân cũng vậy.
+
+Nguồn: [Worktrees](https://code.claude.com/docs/en/worktrees) · [Checkpointing](https://code.claude.com/docs/en/checkpointing#bash-command-changes-not-tracked) · [Sessions, mục "Branch a session"](https://code.claude.com/docs/en/sessions#branch-a-session) · [Claude Code trên web](https://code.claude.com/docs/en/claude-code-on-the-web) · [Remote Control](https://code.claude.com/docs/en/remote-control) · [Settings, mục "Settings in cloud sessions"](https://code.claude.com/docs/en/settings#settings-in-cloud-sessions)
 
 ### `/compact` hay `/clear`?
 
@@ -216,6 +307,8 @@ Muốn đổi cách nói của MỌI câu?       → Output style
 Muốn phân phối cho nhiều repo?       → Plugin
 ```
 
+**Ví dụ phân biệt:** đội có quy trình phát hành 12 bước, muốn gõ **một lệnh** là chạy. Đó là **skill**, đặt trong `.claude/skills/` và commit. Rules file có `paths` thì sai chỗ: nó nạp khi đụng tới một loại file, không phải khi bạn gọi, và nó là luật chứ không phải quy trình. `CLAUDE.md` thì tốn context ở mọi phiên, kể cả phiên không phát hành gì.
+
 ### Output style: đổi cách nói, không đổi việc làm
 
 Người mới vào đội muốn Claude **luôn** giải thích lý do sau mỗi thay đổi. Đây là yêu cầu cho *mọi câu trả lời*, nên dùng output style: `/output-style explanatory`. Các kiểu có sẵn: Default, Proactive, Concise, Explanatory, Learning.
@@ -237,6 +330,54 @@ Output style vẫn chỉ là chữ: việc bắt buộc thì dùng hook.
 
 Nguồn: [Output styles](https://code.claude.com/docs/en/output-styles)
 
+### Viết hook dạng lệnh cho đúng
+
+Hook nhận JSON qua stdin. Nó trả lời bằng **exit code**:
+
+| Exit code | Nghĩa | Ở `PreToolUse` |
+|---|---|---|
+| `0` | Ổn | Cho qua luồng quyền bình thường |
+| `2` | **Chặn** | Lệnh bị chặn, chữ ở **stderr** gửi cho Claude |
+| Số khác, ví dụ `1` | Hook bị lỗi | Lệnh **vẫn chạy** |
+
+```bash
+#!/bin/bash
+# .claude/hooks/chan-force-push.sh, gắn vào PreToolUse, matcher "Bash"
+LENH=$(jq -r '.tool_input.command')
+if echo "$LENH" | grep -qE 'git push.* (--force|-f)( |$)'; then
+  echo "Không được force push. Hãy tạo nhánh mới rồi mở pull request." >&2
+  exit 2
+fi
+exit 0
+```
+
+Regex này chỉ để minh hoạ: nó bỏ lọt `git push -uf` và `git push origin +main`. Muốn chắc thì bật bảo vệ nhánh trên GitHub.
+
+| Triệu chứng | Nguyên nhân | Sửa |
+|---|---|---|
+| Hook chạy, in cảnh báo, mà lệnh vẫn chạy | Dùng `exit 1` | `exit 2` |
+| Bị chặn nhưng Claude thử lại y như cũ | Lý do in ra stdout | In ra **stderr**, nói luôn cách làm đúng |
+| Script hỏng hoặc quá hạn thì lệnh lọt qua | Mặc định hook hỏng không chặn | `"onFailure": "block"` |
+| Kiểm tra xong mà file đã bị ghi | Gắn ở `PostToolUse` | Muốn chặn thì phải là `PreToolUse` |
+| Hook `Stop` bắt Claude làm mãi không dừng | Lần sau vẫn chặn tiếp | Thấy `stop_hook_active` là `true` thì `exit 0`. Claude Code cũng tự cho dừng sau 8 lần chặn liên tiếp, nhưng chỉ khi Claude không gọi tool nào xen giữa |
+| Trả `permissionDecision` mà không có tác dụng | Đặt ở cấp ngoài cùng của JSON | Đặt trong `hookSpecificOutput`, thoát với mã 0 |
+| Không biết hook có chạy không | | `/hooks` xem đã đăng ký chưa, rồi `claude --debug-file hook.log` đọc log |
+
+**Hook format sau khi sửa** đọc đường dẫn file từ chính `tool_input`, đừng format cả repo:
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [{
+      "matcher": "Edit|Write",
+      "hooks": [{"type": "command", "command": "jq -r '.tool_input.file_path' | xargs npx prettier --write"}]
+    }]
+  }
+}
+```
+
+Nguồn: [Hooks](https://code.claude.com/docs/en/hooks) · [Hooks guide, mục "Stop hook hits the block cap"](https://code.claude.com/docs/en/hooks-guide#stop-hook-hits-the-block-cap)
+
 ### Hook dùng model để phán đoán
 
 "Đã làm xong hết việc được giao chưa?" không kiểm tra được bằng một lệnh shell. Hook có `type: "prompt"` gửi câu hỏi cho một model Claude, và model trả `ok` đúng hoặc sai:
@@ -252,7 +393,7 @@ Nguồn: [Output styles](https://code.claude.com/docs/en/output-styles)
 }
 ```
 
-Ở sự kiện `Stop`, `ok: false` làm Claude **làm tiếp** với `reason` làm chỉ dẫn. Để khỏi lặp mãi, Claude vẫn được dừng khi model trả thêm `impossible: true`, hoặc sau 8 lần làm tiếp liên tục. Việc kiểm tra được bằng code, như "test phải đạt", thì vẫn nên dùng hook dạng lệnh.
+Ở sự kiện `Stop`, `ok: false` làm Claude **làm tiếp** với `reason` làm chỉ dẫn. Để khỏi lặp mãi, Claude vẫn được dừng khi model trả thêm `impossible: true`, hoặc sau 8 lần bị chặn liên tiếp mà không gọi tool nào xen giữa. Việc kiểm tra được bằng code, như "test phải đạt", thì vẫn nên dùng hook dạng lệnh.
 
 Nguồn: [Hooks guide, mục "Prompt-based hooks"](https://code.claude.com/docs/en/hooks-guide#prompt-based-hooks)
 
@@ -278,6 +419,23 @@ disable-model-invocation: true
 
 Quy trình có tác dụng phụ (deploy, gửi thư) nên đặt `disable-model-invocation: true`.
 
+**Truyền tham số và duyệt sẵn tool:**
+
+```markdown
+---
+name: sua-issue
+description: Sửa một issue GitHub theo số. Dùng khi có người nói "sửa issue" kèm một con số.
+allowed-tools: Bash(gh issue view *), Bash(npm test)
+---
+Sửa issue số $ARGUMENTS: đọc bằng `gh issue view`, viết test tái hiện, sửa, rồi chạy `npm test`.
+```
+
+Gõ `/sua-issue 482` thì `$ARGUMENTS` thành `482`. Cần nhiều tham số thì dùng `$0`, `$1`.
+
+`allowed-tools` là **duyệt sẵn** cho lượt đang chạy skill, **không phải giới hạn**: tool không có tên vẫn gọi được, chỉ là theo luật quyền bình thường. Muốn cấm thì dùng `disallowed-tools` hoặc deny rule. Skill của repo lạ cũng có thể tự duyệt sẵn cho mình, nên hãy đọc trường này trước khi chạy.
+
+Nguồn: [Skills, mục "Pre-approve tools for a skill"](https://code.claude.com/docs/en/skills#pre-approve-tools-for-a-skill)
+
 ### Viết skill cho đúng
 
 Lúc mở phiên, Claude chỉ thấy **tên và mô tả**. Dùng tới mới đọc `SKILL.md`, cần nữa mới mở file đi kèm. Cách nạp dần này (*progressive disclosure*) sinh ra bốn lời khuyên:
@@ -300,6 +458,25 @@ Skill của người lạ có thể chứa lệnh độc. Đọc hết mọi fil
 | Dọn plugin thừa | Mục **Not used recently** trong tab Installed của `/plugin` |
 | Tắt plugin của dự án cho riêng mình | **Disable for me**: ghi `false` vào `.claude/settings.local.json`, đồng đội không bị ảnh hưởng |
 
+**Cấu trúc thư mục hay bị sai:** chỉ `plugin.json` nằm trong `.claude-plugin/`. Mọi thứ khác nằm ở **gốc** plugin.
+
+```text
+my-plugin/
+├── .claude-plugin/plugin.json      chỉ file này ở đây
+├── skills/review/SKILL.md
+├── agents/reviewer.md
+├── hooks/hooks.json
+└── .mcp.json
+```
+
+Đặt `skills/` vào trong `.claude-plugin/` thì Claude Code không tìm thấy skill. `claude plugin validate` kiểm tra manifest và nội dung plugin.
+
+**Subagent đi kèm plugin bỏ qua ba trường** `hooks`, `mcpServers`, `permissionMode`. Cần hook thì đặt ở `hooks/hooks.json` của plugin. Hook ở đó chạy cho cả phiên chính, nên muốn áp riêng một subagent thì xét trường `agent_type`.
+
+**Subagent "chỉ đọc" vẫn chạy được lệnh ghi?** Khai `disallowedTools: Write, Edit` vẫn để lại Bash và mọi tool MCP. Khai `tools: Read, Grep, Glob` thì chỉ còn đúng ba tool đó.
+
+Nguồn: [Plugins](https://code.claude.com/docs/en/plugins) · [Subagents](https://code.claude.com/docs/en/sub-agents)
+
 ### Thói quen làm việc hiệu quả
 
 - **Nêu phạm vi và một ví dụ có sẵn:** "Thêm trang đổi mật khẩu, làm theo `pages/doi-email.tsx`, chưa đụng tới API".
@@ -319,15 +496,21 @@ Tạo một thư mục tạm ngoài repo này rồi thử:
 1. "Format file sau mỗi lần Claude sửa": CLAUDE.md, Skill hay hook?
 2. User settings đặt allow, managed settings đặt deny cho cùng lệnh. Ai thắng, và vì sao có hai lý do?
 3. Đội muốn dùng chung 3 skill, 2 hook và một MCP server cho 20 repo. Dùng gì?
+4. Hook `PreToolUse` in "cấm" rồi `exit 1`. Lệnh có chạy không?
+5. Hook format chạy tốt trên máy bạn nhưng không chạy ở phiên cloud. Vì sao?
 
 <details><summary>Đáp án</summary>
 
 1. Hook `PostToolUse` với matcher `Edit|Write`. "Mỗi lần" là tín hiệu của hook.
 2. Deny thắng: deny luôn được xét trước allow, và managed nằm trên user.
 3. Plugin, phân phối qua marketplace, để cập nhật có phiên bản thay vì chép tay 20 lần.
+4. Có. Chỉ `exit 2` mới chặn.
+5. Hook nằm ở `~/.claude/settings.json`, phiên cloud không thấy. Chuyển sang `.claude/settings.json` rồi commit.
 </details>
 
 ## Nguồn
-Các mục bổ sung ở phần 2, 3, 5 và 7 đối chiếu với tài liệu chính thức ngày 29/12/2026: [Settings](https://code.claude.com/docs/en/settings) · [Memory](https://code.claude.com/docs/en/memory) · [Model](https://code.claude.com/docs/en/model-config) · [Server-managed settings](https://code.claude.com/docs/en/server-managed-settings) · [Headless](https://code.claude.com/docs/en/headless) · [GitHub Actions](https://code.claude.com/docs/en/github-actions) · [Skills](https://code.claude.com/docs/en/skills) · [Plugins](https://code.claude.com/docs/en/discover-plugins)
+Các mục bổ sung ở phần 2, 3, 5 và 7 đối chiếu với tài liệu chính thức ngày 29 và 30/12/2026: [Settings](https://code.claude.com/docs/en/settings) · [Memory](https://code.claude.com/docs/en/memory) · [Model](https://code.claude.com/docs/en/model-config) · [Server-managed settings](https://code.claude.com/docs/en/server-managed-settings) · [Headless](https://code.claude.com/docs/en/headless) · [GitHub Actions](https://code.claude.com/docs/en/github-actions) · [Skills](https://code.claude.com/docs/en/skills) · [Plugins](https://code.claude.com/docs/en/discover-plugins)
+
+Luyện: [Đề mảng 3](de_mang_3.md) · [Mẹo riêng mảng 3](dang_de.md#riêng-bộ-6-claude-code)
 
 Tiếp theo: [Mảng 4: Eval, Testing, Debugging](04_eval_testing_debugging.md)

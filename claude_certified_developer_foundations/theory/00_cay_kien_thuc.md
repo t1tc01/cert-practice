@@ -146,24 +146,30 @@ Bài đầy đủ: [03_claude_code](03_claude_code.md)
 
 - **Cấu hình**
   - [`CLAUDE.md`](03_claude_code.md#2-claudemd-context-thường-trực): là lời đề nghị, giữ dưới 200 dòng.
+  - [File nào được nạp](03_claude_code.md#file-nào-được-nạp-khi-bạn-mở-phiên-ở-một-thư-mục-con): từ chỗ đứng trở lên thì nạp ngay, bên dưới thì chờ đụng tới file.
   - [Settings](03_claude_code.md#3-settings-và-thứ-tự-ưu-tiên): managed cao nhất, luật quyền xét deny → ask → allow.
   - [Settings không có tác dụng](03_claude_code.md#sửa-settings-mà-không-thấy-đổi): xem `/status`; JSON không có ghi chú; `model` chỉ đọc lúc mở phiên.
   - [Chọn model](03_claude_code.md#chọn-model-cho-phiên-và-cho-cả-đội): `/model` → `--model` → `ANTHROPIC_MODEL` → settings.
   - [Chính sách công ty](03_claude_code.md#chính-sách-cho-cả-công-ty): phiên cloud và laptop cần hai đường phát khác nhau.
   - [Permission mode](03_claude_code.md#4-permission-mode): `bypassPermissions` chỉ dùng trong môi trường cô lập.
+  - [Nhầm về quyền](03_claude_code.md#bốn-chỗ-hay-nhầm-về-quyền): repo không tự nới quyền cho mình được; không bao giờ được làm thì `deny`, không phải `ask`.
 - **Vận hành**
   - [Headless và CI](03_claude_code.md#5-headless-và-ci): `claude -p` với quyền hẹp qua `--allowedTools`.
   - [Dừng một lần chạy](03_claude_code.md#dừng-một-lần-chạy): SIGTERM thoát với mã 143 và không có kết quả.
   - [GitHub Actions](03_claude_code.md#github-actions): có `prompt` thì tự chạy, không có thì chờ `@claude`.
   - [Phiên dài](03_claude_code.md#6-quản-lý-phiên-dài): lịch sử còn ích thì `/compact`, việc khác hoặc toàn lần thử sai thì `/clear`.
+  - [Thử hướng khác](03_claude_code.md#thử-hướng-khác-hoặc-quay-lại): `--fork-session` giữ phiên gốc; `/rewind` không lấy lại được file chỉ bị Bash đổi.
+  - [Nhiều phiên cùng lúc](03_claude_code.md#chạy-nhiều-phiên-cùng-lúc): mỗi phiên một worktree, `.worktreeinclude` chép `.env` sang.
+  - [Máy mình hay cloud](03_claude_code.md#máy-của-tôi-hay-cloud): phiên cloud chỉ thấy thứ đã commit.
 - **Mở rộng**
   - [Chọn cơ chế](03_claude_code.md#7-chọn-cơ-chế-mở-rộng): mỗi lần phải xảy ra → hook, thỉnh thoảng mới dùng → skill, hệ thống ngoài → MCP.
   - [Skill và slash command](03_claude_code.md#skill-và-slash-command): quy trình có tác dụng phụ thì chỉ để người gọi.
+  - [Viết hook dạng lệnh](03_claude_code.md#viết-hook-dạng-lệnh-cho-đúng): `exit 2` mới chặn, `exit 1` là hook hỏng và lệnh vẫn chạy.
   - [Output style](03_claude_code.md#output-style-đổi-cách-nói-không-đổi-việc-làm): đổi cách nói của mọi câu trả lời, không cưỡng chế được.
   - [Hook dùng model](03_claude_code.md#hook-dùng-model-để-phán-đoán): `type: "prompt"` cho việc cần phán đoán, như "đã xong hết chưa".
   - [Viết skill](03_claude_code.md#viết-skill-cho-đúng): không được gọi thì sửa `description`.
-  - [Plugin](03_claude_code.md#plugin): marketplace bên thứ ba mặc định không tự cập nhật.
-- **Luyện:** [câu B5–B7](luyen_tap.md#b5-claude-code-quy-trình-phát-hành) · [lab hook thật](../lab_agents_workflows/04_claude_code_hooks/README.md)
+  - [Plugin](03_claude_code.md#plugin): marketplace bên thứ ba mặc định không tự cập nhật; chỉ `plugin.json` nằm trong `.claude-plugin/`.
+- **Luyện:** [đề mảng 3](de_mang_3.md) · [câu B5–B7](luyen_tap.md#b5-claude-code-quy-trình-phát-hành) · [lab hook thật](../lab_agents_workflows/04_claude_code_hooks/README.md)
 
 ## 4. Eval, Testing, and Debugging
 
@@ -172,15 +178,26 @@ Bài đầy đủ: [04_eval_testing_debugging](04_eval_testing_debugging.md)
 - **Đo**
   - [Vì sao cần eval](04_eval_testing_debugging.md#1-vì-sao-cần-eval): không có số thì "tốt hơn" chỉ là cảm giác.
   - [Precision và recall](04_eval_testing_debugging.md#3-precision-recall-và-bẫy-accuracy): sợ bỏ sót thì nhìn recall, sợ báo oan thì nhìn precision.
+  - [Đo đúng điều bạn sợ](04_eval_testing_debugging.md#số-đo-phải-đúng-điều-bạn-sợ): điểm chung che mất nhóm đang hỏng.
   - [Quy trình](04_eval_testing_debugging.md#4-quy-trình-eval): đổi một thứ, chạy lại toàn bộ, so theo từng category.
   - [Cải thiện một nhóm](04_eval_testing_debugging.md#cải-thiện-một-nhóm-mà-không-làm-hỏng-nhóm-khác): cập nhật bộ eval theo câu hỏi thật, sửa prompt, đo lại mọi nhóm.
+  - [Bộ câu hỏi](04_eval_testing_debugging.md#bộ-câu-hỏi-giống-việc-thật-đủ-hai-phía): có cả ca phải làm và ca không được làm.
+  - [Rò rỉ dữ liệu](04_eval_testing_debugging.md#rò-rỉ-dữ-liệu-có-hai-đường): sửa prompt theo ca sai mười lần cũng là rò rỉ.
+  - [Capability và regression](04_eval_testing_debugging.md#capability-và-regression-hai-bộ-hai-việc): một bộ để leo, một bộ để giữ.
+  - [Chạy mấy lần](04_eval_testing_debugging.md#một-ca-chạy-mấy-lần): pass@k là có một lần đúng, pass^k là lần nào cũng đúng.
+  - [So sánh công bằng](04_eval_testing_debugging.md#so-sánh-hai-phiên-bản-cho-công-bằng): cùng rubric, cùng judge, đổi một thứ.
+  - [Eval trong CI](04_eval_testing_debugging.md#đưa-eval-vào-ci-rồi-vẫn-đọc-hội-thoại-thật): tụt điểm thì chặn merge.
 - **Chấm**
   - [Cách chấm](04_eval_testing_debugging.md#5-chọn-cách-chấm): code trước, rồi tới judge, rồi tới người.
+  - [Grader theo từng yêu cầu](04_eval_testing_debugging.md#chọn-grader-theo-từng-yêu-cầu-không-theo-cả-bài): đếm từ thì dùng code, giọng điệu thì dùng judge.
   - [Xác thực judge](04_eval_testing_debugging.md#judge-cũng-là-model-cần-được-xác-thực): lấy trung bình nhiều lần chỉ giảm nhiễu, không giảm bias.
   - [Chấm agent bằng trace](04_eval_testing_debugging.md#6-kiểm-thử-agent-bằng-trace): kiểm tra việc đã làm, không chỉ câu trả lời cuối.
+  - [Kết quả, không phải con đường](04_eval_testing_debugging.md#chấm-kết-quả-cuối-đừng-chấm-con-đường): hỏi database, không hỏi agent.
 - **Tìm lỗi**
   - [Chẩn đoán](04_eval_testing_debugging.md#7-chẩn-đoán-failure-mode): trước tiên xem model thực sự nhận được gì.
-- **Luyện:** [câu B8–B9](luyen_tap.md#b8-eval-prompt-mới) · [lab offline 3–4](../lab_offline/README.md)
+  - [Bảng triệu chứng](04_eval_testing_debugging.md#bảng-tra-triệu-chứng--chỗ-hỏng): đọc `stop_reason` trước khi đọc nội dung.
+  - [Mã lỗi hay đánh lừa](04_eval_testing_debugging.md#mã-lỗi-hay-đánh-lừa): 400 cũng có thể là hết trần chi tiêu.
+- **Luyện:** [đề mảng 4](de_mang_4.md) · [câu B8–B9](luyen_tap.md#b8-eval-prompt-mới) · [lab offline 3–4](../lab_offline/README.md)
 
 ## 5. Model Selection and Optimization
 
@@ -252,14 +269,26 @@ Bài đầy đủ: [07_security_safety](07_security_safety.md)
   - [Bộ ba nguy hiểm](07_security_safety.md#bộ-ba-nguy-hiểm): dữ liệu nhạy cảm, nội dung lạ, kênh gửi ra ngoài. Gỡ một là cắt được đường.
   - [Nội dung lạ đặt ở `tool_result`](07_security_safety.md#đặt-nội-dung-lạ-vào-tool_result): không nối vào `system`, kể cả khi đã bọc thẻ.
   - [Các lớp phòng thủ](07_security_safety.md#các-lớp-phòng-thủ): bớt tool, người duyệt và allowlist host là tất định.
+  - [Chỉ dẫn của mình](07_security_safety.md#chỉ-dẫn-của-bạn-thì-đặt-ở-đâu): đừng nhét vào `tool_result`.
+  - [Màn lọc](07_security_safety.md#màn-lọc-trước-khi-model-chính-đọc): lọc hỏng hoặc bị từ chối thì coi là nghi ngờ.
 - **Guardrail**
   - [Thứ tự từ mạnh tới yếu](07_security_safety.md#3-guardrail-tất-định): gỡ khả năng → quyền hẹp → sandbox → deny hoặc hook → người duyệt.
   - [Subagent](07_security_safety.md#subagent): mỗi subagent chỉ có tool nó cần.
+  - [Luật trong hàm xử lý tool](07_security_safety.md#đặt-luật-trong-chính-hàm-xử-lý-tool): khách là ai lấy từ phiên đăng nhập, không lấy từ model.
+  - [Memory tool](07_security_safety.md#memory-tool-chặn-đường-dẫn-ra-ngoài-thư-mục): đổi ra đường dẫn thật rồi mới so.
+  - [Khoá Claude Code](07_security_safety.md#khoá-claude-code-cho-cả-công-ty): deny so chữ của lệnh, sandbox chặn ở hệ điều hành.
+  - [Web, MCP, skill của người khác](07_security_safety.md#agent-đọc-web-mcp-và-skill-của-người-khác): tắt hết rồi bật từng tool; đọc và ghim phiên bản skill.
 - **Khoá và quyền**
   - [Giữ key ở đâu](07_security_safety.md#kiến-trúc-đúng): ở proxy phía server, không nằm trong app của người dùng.
   - [Quy tắc cho key](07_security_safety.md#quy-tắc): tách theo môi trường và dịch vụ, xoay vòng theo lịch, theo dõi mức dùng.
+  - [Không cần key](07_security_safety.md#có-cách-nào-không-cần-key-không): CI dùng WIF, app iOS dùng App Attest.
+  - [Proxy gắn credential](07_security_safety.md#agent-dùng-credential-mà-không-nhìn-thấy-nó): agent không bao giờ thấy key.
+  - [Đổi key](07_security_safety.md#đổi-key-mà-không-ngắt-dịch-vụ): tạo, triển khai, kiểm tra, rồi mới xoá.
   - [Khi key bị lộ](07_security_safety.md#khi-key-bị-lộ): thu hồi ngay, dọn lịch sử git là việc phụ.
-- **Luyện:** [câu B15–B16](luyen_tap.md#b15-security-agent-đọc-web) · [lab offline 8](../lab_offline/README.md)
+- **Dữ liệu và phát hành**
+  - [Dữ liệu của khách](07_security_safety.md#dữ-liệu-của-khách-gửi-ít-tách-riêng): che trước khi gửi, tra quyền với file ở server.
+  - [Phát hành an toàn](07_security_safety.md#phát-hành-thay-đổi-về-an-toàn): canary có ngưỡng riêng cho nhóm ca tấn công.
+- **Luyện:** [đề mảng 7](de_mang_7.md) · [câu B15–B16](luyen_tap.md#b15-security-agent-đọc-web) · [lab offline 8](../lab_offline/README.md)
 
 ## 8. Tools and MCP
 
@@ -311,14 +340,20 @@ Bài đầy đủ: [08_tools_mcp](08_tools_mcp.md)
   - [Riêng mảng 5](dang_de.md#riêng-bộ-3-chọn-model-và-tối-ưu): các lựa chọn gần như luôn sai, như hạ `max_tokens` để tiết kiệm.
   - [Riêng mảng 6](dang_de.md#riêng-bộ-4-prompt-và-context): hỏi model đang thiếu gì hoặc đang thấy thừa gì.
   - [Riêng mảng 8](dang_de.md#riêng-bộ-5-tool-và-mcp): hỏi ai chạy tool, và từ đó có tới được hệ thống không.
+  - [Riêng mảng 3](dang_de.md#riêng-bộ-6-claude-code): hỏi ai cần, chạy ở đâu, đề nghị hay bắt buộc.
+  - [Riêng mảng 7](dang_de.md#riêng-bộ-7-bảo-mật): hỏi nếu model bị lừa thì thứ gì còn chặn được.
+  - [Riêng mảng 4](dang_de.md#riêng-bộ-8-eval-và-gỡ-lỗi): đọc `stop_reason`, rồi hỏi đã biết nguyên nhân chưa.
 - **Làm đề theo thứ tự**
   1. [Đề mảng 1](de_mang_1.md): 42 câu.
   2. [Đề mảng 2](de_mang_2.md): 60 câu.
-  3. [Đề mảng 5](de_mang_5.md): 60 câu.
-  4. [Đề mảng 6](de_mang_6.md): 50 câu.
-  5. [Đề mảng 8](de_mang_8.md): 50 câu.
-  6. [Luyện tập có đáp án](luyen_tap.md): 26 câu, có đủ cả 8 mảng.
-  7. [Đề trộn](de_thi_thu.md): 60 câu của mảng 1 và 2, làm sau cùng.
+  3. [Đề mảng 3](de_mang_3.md): 50 câu.
+  4. [Đề mảng 4](de_mang_4.md): 50 câu.
+  5. [Đề mảng 5](de_mang_5.md): 60 câu.
+  6. [Đề mảng 6](de_mang_6.md): 50 câu.
+  7. [Đề mảng 7](de_mang_7.md): 50 câu.
+  8. [Đề mảng 8](de_mang_8.md): 50 câu.
+  9. [Luyện tập có đáp án](luyen_tap.md): 26 câu, có đủ cả 8 mảng.
+  10. [Đề trộn](de_thi_thu.md): 60 câu của mảng 1 và 2, làm sau cùng.
 
 ---
 

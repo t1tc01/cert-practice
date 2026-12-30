@@ -23,8 +23,11 @@ Xem toàn cảnh ở [Mục 0: Cây kiến thức](theory/00_cay_kien_thuc.md), 
 | – | Ôn tập: 26 câu có đáp án | [luyen_tap](theory/luyen_tap.md) | – |
 | – | Đề ôn mảng 1: 42 câu, có ví dụ code | [de_mang_1](theory/de_mang_1.md) | – |
 | – | Đề ôn mảng 2: 60 câu, có ví dụ code | [de_mang_2](theory/de_mang_2.md) | – |
+| – | Đề ôn mảng 3: 50 câu, có ví dụ code | [de_mang_3](theory/de_mang_3.md) | – |
+| – | Đề ôn mảng 4: 50 câu, có ví dụ code | [de_mang_4](theory/de_mang_4.md) | – |
 | – | Đề ôn mảng 5: 60 câu, có ví dụ code | [de_mang_5](theory/de_mang_5.md) | – |
 | – | Đề ôn mảng 6: 50 câu, có ví dụ code | [de_mang_6](theory/de_mang_6.md) | – |
+| – | Đề ôn mảng 7: 50 câu, có ví dụ code | [de_mang_7](theory/de_mang_7.md) | – |
 | – | Đề ôn mảng 8: 50 câu, có ví dụ code | [de_mang_8](theory/de_mang_8.md) | – |
 | – | Đề trộn các mảng: 60 câu, có ví dụ code | [de_thi_thu](theory/de_thi_thu.md) | – |
 
